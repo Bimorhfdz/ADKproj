@@ -416,6 +416,12 @@ cat("\n--- Relative Risk Ratio (RRR) + CI 95% ---\n")
 print(tab_rrr, digits = 4)
 write.csv(tab_rrr, "output/tables/tab05_rrr_multinomial.csv", row.names = FALSE)
 
+# Sanity check: CI harus selalu membungkus estimat. Kalau tidak, ada kesalahan
+# hitung matriks (mis. cbind yang menambah kolom alih-alih menumpuk baris).
+if (!all(tab_rrr$CI_lower <= tab_rrr$RRR & tab_rrr$RRR <= tab_rrr$CI_upper)) {
+  stop("PERINGATAN: CI tidak membungkus RRR pada tab05. Periksa perhitungan matriks.")
+}
+
 # --- Model ordinal pembanding ---------------------------------------------
 cat("\n--- Model ordinal (polr) sebagai pembanding ---\n")
 pol <- try(MASS::polr(f_mn, data = dat, Hess = TRUE), silent = TRUE)
@@ -470,13 +476,19 @@ if (all(c("LLCPWT", "STSTR", "PSU") %in% names(dat))) {
 
   cat("\n--- Multinomial berbobot (bobot masuk sebagai weights) ---\n")
   cat("Catatan: titik estimasi sudah memperhitungkan bobot; standar error di bawah\n")
-  cat("belum memperhitungkan efek strata/PSU. Bandingkan dengan model tanpa bobot.\n\n")
-  m1_berbobot <- multinom(f_mn, data = dat, weights = LLCPWT,
+  cat("belum memperhitungkan efek strata/PSU. Bandingkan dengan model tanpa bobot.\n")
+  cat("Bobot dinormalkan ke rata-rata 1 (bobot relatif) agar n.eff. tetap = jumlah baris;\n")
+  cat("jika dibiarkan mentah, SE jadi terlalu kecil karena bobot diperlakukan\n")
+  cat("sebagai jumlah kasus efektif.\n\n")
+  w_rel <- dat[["LLCPWT"]] / mean(dat[["LLCPWT"]])
+  m1_berbobot <- multinom(f_mn, data = dat, weights = w_rel,
                            trace = FALSE, maxit = 300)
   s_b <- summary(m1_berbobot)
   rrr_b <- exp(coef(m1_berbobot))
-  ci_b <- exp(cbind(coef(m1_berbobot) - 1.96 * s_b$standard.errors,
-                    coef(m1_berbobot) + 1.96 * s_b$standard.errors))
+  # PENTING: hitung batas atas & bawah sebagai matriks terpisah.
+  # cbind() pada dua matriks menambah KOLOM, bukan menumpuk baris.
+  ci_b_lo <- exp(coef(m1_berbobot) - 1.96 * s_b$standard.errors)
+  ci_b_hi <- exp(coef(m1_berbobot) + 1.96 * s_b$standard.errors)
   print(round(rrr_b, 4))
   cat("\nKoefisien model tanpa bobot untuk perbandingan:\n")
   print(round(exp(coef(m1)), 4))
@@ -487,12 +499,17 @@ if (all(c("LLCPWT", "STSTR", "PSU") %in% names(dat))) {
     Kategori = rep(colnames(rrr_b), each = nrow(rrr_b)),
     RRR_tanpa_bobot = as.vector(exp(coef(m1))),
     RRR_dengan_bobot = as.vector(rrr_b),
-    CI_bawah = as.vector(ci_b[, 1]),
-    CI_atas  = as.vector(ci_b[, 2]),
+    CI_bawah = as.vector(ci_b_lo),
+    CI_atas  = as.vector(ci_b_hi),
     row.names = NULL
   )
   write.csv(tab_bobot_rrr, "output/tables/tab08_perbandingan_bobot.csv",
             row.names = FALSE)
+
+  if (!all(tab_bobot_rrr$CI_bawah <= tab_bobot_rrr$RRR_dengan_bobot &
+           tab_bobot_rrr$RRR_dengan_bobot <= tab_bobot_rrr$CI_atas)) {
+    stop("PERINGATAN: CI tidak membungkus RRR pada tab08. Periksa perhitungan matriks.")
+  }
 
   cat("\n--- Model cacahan berbobot (svyglm, quasipoisson) ---\n")
   if (RESP_CNT %in% names(dat)) {
