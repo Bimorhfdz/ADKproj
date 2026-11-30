@@ -481,6 +481,19 @@ if (all(c("LLCPWT", "STSTR", "PSU") %in% names(dat))) {
   cat("\nKoefisien model tanpa bobot untuk perbandingan:\n")
   print(round(exp(coef(m1)), 4))
 
+  # tabel perbandingan RRR tanpa bobot vs dengan bobot -> dipakai di Bab IV
+  tab_bobot_rrr <- data.frame(
+    Respons  = rep(rownames(rrr_b), times = ncol(rrr_b)),
+    Kategori = rep(colnames(rrr_b), each = nrow(rrr_b)),
+    RRR_tanpa_bobot = as.vector(exp(coef(m1))),
+    RRR_dengan_bobot = as.vector(rrr_b),
+    CI_bawah = as.vector(ci_b[, 1]),
+    CI_atas  = as.vector(ci_b[, 2]),
+    row.names = NULL
+  )
+  write.csv(tab_bobot_rrr, "output/tables/tab08_perbandingan_bobot.csv",
+            row.names = FALSE)
+
   cat("\n--- Model cacahan berbobot (svyglm, quasipoisson) ---\n")
   if (RESP_CNT %in% names(dat)) {
     f_cnt <- reformulate(pred_ada, response = RESP_CNT)
