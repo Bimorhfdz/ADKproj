@@ -94,7 +94,7 @@ VAR_ASLI <- c(
 )
 
 # Nama variabel BRFSS bisa ditulis "_NAMA", "X_NAMA", atau "NAMA" tergantung
-# berkas (XPToccasionally menormalkan garis depan menjadi "X_").
+# berkas (format XPT kadang menormalkan garis depan menjadi "X_").
 # Cocokkan nama yang tersedia, lalu samakan semua ke bentuk tanpa prefiks.
 norm_nama <- function(x) sub("^(X_|_)", "", x)
 
@@ -123,7 +123,7 @@ names(raw) <- norm_nama(names(raw))   # seragamkan: AGEG5YR, LLCPWT, ...
 
 # Variabel yang tidak ada di berkas -> kolom kosong (NA) supaya pipeline lanjut
 for (v in var_tidak_ada) {
-  raw[[sub("^_", "", v)]] <- NA
+  raw[[norm_nama(v)]] <- NA
 }
 
 cat("== 1. DATA MASUK ==\n")
@@ -360,7 +360,9 @@ if (RESP_CNT %in% names(dat)) {
             "output/tables/tab04_irr_binomial_negatif.csv", row.names = FALSE)
 
   cat("\n--- Perbandingan NB vs Zero-Inflated NB ---\n")
-  f_zero <- reformulate(pred_ada, response = RESP_CNT)
+  # bagian "|" = model bagian nol (struktur peluang mengalami nol)
+  rhs <- paste(pred_ada, collapse = " + ")
+  f_zero <- as.formula(paste(RESP_CNT, "~", rhs, "|", pred_ada[1]))
   zinb <- try(zeroinfl(f_zero, dist = "negbin", data = d_nb), silent = TRUE)
   if (!inherits(zinb, "try-error")) {
     print(vuong(nb, zinb))
@@ -383,7 +385,9 @@ m0 <- multinom(as.formula(paste(RESP_MN, "~ 1")), data = dat, trace = FALSE)
 m1 <- multinom(f_mn, data = dat, trace = FALSE, maxit = 300)
 
 cat("--- Uji model keseluruhan (LRT) ---\n")
-print(anova(m0, m1))
+a_mn <- anova(m0, m1)
+print(a_mn)
+p_lrt <- a_mn[["Pr(Chi)"]][2]
 cat("\n--- AIC ---\n")
 print(AIC(m0, m1))
 
@@ -500,7 +504,7 @@ cat("\n== RINGKASAN UNTUK LAPORAN (Bab IV) ==\n")
 cat("Jumlah baris analisis :", nrow(dat), "\n")
 cat("Respons / acuan        :", RESP_MN, "/", REF_LEVEL, "\n")
 cat("Model                  : multinomial ~", paste(pred_ada, collapse = " + "), "\n")
-cat("LRT model penuh, p     :", signif(anova(m0, m1)$`Pr(>Chi)`[2], 4), "\n")
+cat("LRT model penuh, p     :", signif(p_lrt, 4), "\n")
 cat("Pseudo R2 (McFadden)   :", round(pseudo_r2, 4), "\n")
 cat("Akurasi klasifikasi    :", round(akurasi, 4), "\n\n")
 cat("Tulis laporan dengan kalimat sendiri; jangan menempel keluaran ini mentah.\n")

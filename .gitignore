@@ -1,0 +1,23 @@
+# Data mentah BRFSS terlalu besar (>100 MB) untuk GitHub.
+# Unduh sendiri dari:
+# https://www.cdc.gov/brfss/annual_data/2023/files/LLCP2023XPT.zip
+# lalu ekstrak LLCP2023.XPT ke data/raw/
+data/raw/*.XPT
+data/raw/*.xpt
+data/raw/*.zip
+
+# Objek R besar (hasil antara). File .csv hasil akhir tetap disimpan.
+data/clean/*.rds
+data/clean/*.RData
+data/clean/*.rda
+
+# Berkas sementara R
+.Rhistory
+.RData
+.Rproj.user/
+*.Rproj.user
+Rplots.pdf
+
+# OS
+Thumbs.db
+.DS_Store
