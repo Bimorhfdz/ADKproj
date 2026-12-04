@@ -1,0 +1,109 @@
+Folder project : E:\punya sy\Coding itu menyenangkan\2026\dewek\ADKproj 
+Working dir    : E:/punya sy/Coding itu menyenangkan/2026/dewek/ADKproj 
+
+Warning messages:
+1: package 'ggplot2' was built under R version 4.5.2 
+2: package 'pscl' was built under R version 4.5.3 
+3: package 'car' was built under R version 4.5.3 
+4: package 'survey' was built under R version 4.5.3 
+5: package 'janitor' was built under R version 4.5.3 
+Mode cepat: memuat data/clean/dat_clean.rds - 371923 baris
+
+Prediktor: SEXVAR + EDUCA + AGEG5YR 
+
+[CATATAN] Model cacahan dijalankan pada sampel acak 50,000 baris demi efisiensi.
+
+--- Poisson vs Binomial Negatif ---
+Deviance/df Poisson      : 10.636 (>1 berarti overdispersi)
+Dispersi Pearson Poisson : 15.624 
+Dispersi Pearson NB      : 0.76 
+
+LRT Poisson vs NB:
+Likelihood ratio test
+
+Model 1: MENTHLTH ~ SEXVAR + EDUCA + AGEG5YR
+Model 2: MENTHLTH ~ SEXVAR + EDUCA + AGEG5YR
+  #Df  LogLik Df  Chisq Pr(>Chisq)    
+1  19 -303697                         
+2  20 -101450  1 404493  < 2.2e-16 ***
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+AIC:
+     df      AIC
+pois 19 607431.5
+nb   20 202940.6
+Theta (parameter overdispersi NB): 0.1731 
+
+--- Theta + CI 95% (profile likelihood) ---
+Profil pada 50000 baris (data yang sama dengan model)
+Theta NB               : 0.1731 
+CI 95% theta (profile) : 0.17 - 0.1761 
+
+--- IRR Binomial Negatif (data penuh) ---
+Theta NB data penuh      : 0.1736 
+Pearson dispersi NB penuh: 0.761 
+AIC NB data penuh        : 1510604 
+                    term estimate    CI_95_teks    p.value signif_0_05
+2        SEXVARPerempuan   1.4619 1.439 - 1.485  0.000e+00          ya
+3       EDUCASD ke bawah   1.0604 0.823 - 1.366  6.503e-01       tidak
+4               EDUCASMP   1.2673 0.988 - 1.626  6.243e-02       tidak
+5               EDUCASMA   0.9606 0.751 - 1.229  7.489e-01       tidak
+6       EDUCADiploma/SMK   0.9470 0.740 - 1.211  6.645e-01       tidak
+7  EDUCAPerguruan tinggi   0.6733 0.526 - 0.861  1.620e-03          ya
+8           AGEG5YR25-29   1.0518 1.003 - 1.103  3.767e-02          ya
+9           AGEG5YR30-34   0.9832 0.939 - 1.029  4.677e-01       tidak
+10          AGEG5YR35-39   0.8906 0.852 - 0.931  3.776e-07          ya
+11          AGEG5YR40-44   0.7955 0.761 - 0.831  3.452e-24          ya
+12          AGEG5YR45-49   0.7577 0.725 - 0.792  4.090e-34          ya
+13          AGEG5YR50-54   0.7055 0.676 - 0.737  1.279e-56          ya
+14          AGEG5YR55-59   0.6594 0.632 - 0.688  1.786e-83          ya
+15          AGEG5YR60-64   0.5707 0.548 - 0.594 2.704e-162          ya
+16          AGEG5YR65-69   0.4369 0.420 - 0.455  0.000e+00          ya
+17          AGEG5YR70-74   0.3924 0.377 - 0.409  0.000e+00          ya
+18          AGEG5YR75-79   0.3688 0.354 - 0.385  0.000e+00          ya
+19            AGEG5YR80+   0.2936 0.282 - 0.306  0.000e+00          ya
+
+--- Observasi vs harapan (desil prediksi, data penuh) ---
+   .dec     n    obs    exp mean_obs mean_exp  selisih  rasio persen_obs
+1     1 44161  78827  77735    1.785    1.760   1092.5 1.0141       4.81
+2     2 37983  93856  94818    2.471    2.496   -962.0 0.9899       5.73
+3     3 31736  85267  88799    2.687    2.798  -3532.4 0.9602       5.20
+4     4 38271 124479 128429    3.253    3.356  -3950.4 0.9692       7.59
+5     5 37404 141721 142400    3.789    3.807   -678.5 0.9952       8.65
+6     6 34056 150094 147611    4.407    4.334   2483.0 1.0168       9.16
+7     7 38358 189806 188839    4.948    4.923    966.6 1.0051      11.58
+8     8 37668 229593 218654    6.095    5.805  10938.9 1.0500      14.01
+9     9 37605 252935 248982    6.726    6.621   3952.9 1.0159      15.43
+10   10 34681 292505 303726    8.434    8.758 -11220.6 0.9631      17.85
+
+--- Struktur nol ---
+Proporsi nol observasi      : 59.8 %
+Proporsi nol prediksi (NB)  : 57.82 %
+Selisih                     : -1.98 pp
+
+Proporsi nol observasi menurut prediktor:
+   SEXVAR: 54.26%-65.66%
+  EDUCA: 57.18%-69.82%
+  AGEG5YR: 34.80%-79.42% 
+
+
+--- Perbandingan NB vs Zero-Inflated NB ---
+Vuong Non-Nested Hypothesis Test-Statistic: 
+(test-statistic is asymptotically distributed N(0,1) under the
+ null that the models are indistinguishible)
+-------------------------------------------------------------
+              Vuong z-statistic             H_A    p-value
+Raw                   -27.62018 model2 > model1 < 2.22e-16
+AIC-corrected         -27.58259 model2 > model1 < 2.22e-16
+BIC-corrected         -27.41683 model2 > model1 < 2.22e-16
+NULL
+     df      AIC
+nb   20 202940.6
+zinb 22 200005.4
+
+== RINGKASAN NB (mode cepat) ==
+n data penuh            : 371923 
+Theta NB                : 0.1731 
+CI 95% theta (profile)  : 0.17 - 0.1761 
+Selesai.

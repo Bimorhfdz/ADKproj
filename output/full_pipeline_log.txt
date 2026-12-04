@@ -1,0 +1,694 @@
+Folder project : E:\punya sy\Coding itu menyenangkan\2026\dewek\ADKproj 
+Working dir    : E:/punya sy/Coding itu menyenangkan/2026/dewek/ADKproj 
+
+Warning messages:
+1: package 'ggplot2' was built under R version 4.5.2 
+2: package 'pscl' was built under R version 4.5.3 
+3: package 'car' was built under R version 4.5.3 
+4: package 'survey' was built under R version 4.5.3 
+5: package 'janitor' was built under R version 4.5.3 
+== 1. DATA MASUK ==
+Baris : 433323 
+Kolom : 11 
+
+== 2. DATA HILANG (sebelum complete-case) ==
+  Variabel Persen_hilang
+1  BMI5CAT          9.35
+2  SMOKER3          5.32
+3 MENTHLTH          1.87
+4  AGEG5YR          1.80
+5    EDUCA          0.54
+6  GENHLTH          0.29
+
+== 2.1. JUMLAH BARIS ==
+Sebelum complete-case : 433323 
+Sesudah complete-case : 371923 
+Terbuang              : 61400 (14.2%) 
+
+== 2.2. FREKUENSI ==
+       GENHLTH      n persen
+1  Sangat baik  54870  14.75
+2         Baik 124709  33.53
+3        Cukup 122700  32.99
+4        Buruk  52451  14.10
+5 Sangat buruk  17193   4.62
+
+   MENTHLTH      n persen
+1         0 222414  59.80
+2         1  12598   3.39
+3         2  21210   5.70
+4         3  13702   3.68
+5         4   7022   1.89
+6         5  17834   4.80
+7         6   2033   0.55
+8         7   6912   1.86
+9         8   1547   0.42
+10        9    252   0.07
+11       10  13695   3.68
+12       11    117   0.03
+13       12   1101   0.30
+14       13    154   0.04
+15       14   2426   0.65
+16       15  12651   3.40
+17       16    246   0.07
+18       17    203   0.05
+19       18    285   0.08
+20       19     46   0.01
+21       20   8064   2.17
+22       21    487   0.13
+23       22    152   0.04
+24       23    113   0.03
+25       24    103   0.03
+26       25   2750   0.74
+27       26    101   0.03
+28       27    187   0.05
+29       28    810   0.22
+30       29    363   0.10
+31       30  22345   6.01
+
+Tersimpan: data/clean/dat_clean.rds
+Prediktor yang dipakai: SEXVAR + EDUCA + AGEG5YR 
+
+
+== 3. EKSPLORASI DATA ==
+
+--- Frekuensi & proporsi GENHLTH ---
+       GENHLTH      n persen persen_teks
+1  Sangat baik  54870  14.75      14.75%
+2         Baik 124709  33.53      33.53%
+3        Cukup 122700  32.99      32.99%
+4        Buruk  52451  14.10       14.1%
+5 Sangat buruk  17193   4.62       4.62%
+
+--- Kontingensi GENHLTH x SEXVAR (proporsi baris, %) ---
+       Respons Laki-laki Perempuan
+1  Sangat baik     51.13     48.87
+2         Baik     48.08     51.92
+3        Cukup     49.10     50.90
+4        Buruk     46.78     53.22
+5 Sangat buruk     46.93     53.07
+
+--- Kontingensi GENHLTH x EDUCA (proporsi baris, %) ---
+       Respons Tidak sekolah SD ke bawah  SMP   SMA Diploma/SMK
+1  Sangat baik          0.08        0.99 2.11 18.64       22.37
+2         Baik          0.03        0.55 1.70 19.61       25.70
+3        Cukup          0.08        1.52 3.69 27.31       28.03
+4        Buruk          0.29        4.04 7.19 31.96       29.27
+5 Sangat buruk          0.27        4.36 9.43 33.96       30.00
+  Perguruan tinggi
+1            55.81
+2            52.41
+3            39.37
+4            27.25
+5            21.97
+
+--- Kontingensi GENHLTH x AGEG5YR (proporsi baris, %) ---
+       Respons 18-24 25-29 30-34 35-39 40-44 45-49 50-54 55-59 60-64 65-69
+1  Sangat baik  8.80  6.50  7.31  7.84  7.97  7.11  7.65  8.02  9.48  9.56
+2         Baik  6.50  5.30  6.00  6.65  6.91  6.38  7.31  7.89  9.58 11.13
+3        Cukup  5.92  4.72  5.67  6.30  6.53  6.33  7.28  7.77  9.46 10.94
+4        Buruk  4.37  3.54  4.35  4.87  5.57  5.94  7.36  8.71 11.01 11.59
+5 Sangat buruk  1.98  1.94  2.50  3.31  4.37  5.26  7.99 10.93 13.78 12.39
+  70-74 75-79   80+
+1  8.09  5.76  5.90
+2 10.29  7.94  8.14
+3 10.73  8.67  9.69
+4 11.36  9.66 11.69
+5 12.04 10.22 13.30
+
+
+--- Uji Chi-square (independensi) ---
+SEXVAR     X2=   254.85  df= 4  p=<0.001  min(fk.harapan)=8360.67 
+EDUCA      X2= 23796.72  df=20  p=<0.001  min(fk.harapan)= 17.61 
+AGEG5YR    X2=  7469.63  df=48  p=<0.001  min(fk.harapan)=839.40 
+
+--- Deskripsi MENTHLTH (cacahan 0-30 hari) ---
+Mean            : 4.407 
+Variance        : 69.409 
+Rasio var/mean  : 15.75 (>1 = indikasi overdispersi)
+Proporsi nol    : 59.8 %
+Min / Maks      : 0 / 30 
+   Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
+  0.000   0.000   0.000   4.407   5.000  30.000 
+
+--- Distribusi lengkap MENTHLTH ---
+ Nilai Frekuensi Persen Kelipatan_5
+     0    222414 59.801        TRUE
+     1     12598  3.387       FALSE
+     2     21210  5.703       FALSE
+     3     13702  3.684       FALSE
+     4      7022  1.888       FALSE
+     5     17834  4.795        TRUE
+     6      2033  0.547       FALSE
+     7      6912  1.858       FALSE
+     8      1547  0.416       FALSE
+     9       252  0.068       FALSE
+    10     13695  3.682        TRUE
+    11       117  0.031       FALSE
+    12      1101  0.296       FALSE
+    13       154  0.041       FALSE
+    14      2426  0.652       FALSE
+    15     12651  3.402        TRUE
+    16       246  0.066       FALSE
+    17       203  0.055       FALSE
+    18       285  0.077       FALSE
+    19        46  0.012       FALSE
+    20      8064  2.168        TRUE
+    21       487  0.131       FALSE
+    22       152  0.041       FALSE
+    23       113  0.030       FALSE
+    24       103  0.028       FALSE
+    25      2750  0.739        TRUE
+    26       101  0.027       FALSE
+    27       187  0.050       FALSE
+    28       810  0.218       FALSE
+    29       363  0.098       FALSE
+    30     22345  6.008        TRUE
+
+Proporsi pada kelipatan 5      : 80.6 % (n = 299753 )
+Proporsi pada bukan kelipatan 5 : 19.4 % (n = 72170 )
+
+--- Membuat grafik ---
+
+
+== 4. PEMERIKSAAN ASUMSI ==
+
+--- VIF (model pembanding biner) ---
+            GVIF Df GVIF^(1/(2*Df))
+SEXVAR  1.006775  1        1.003382
+EDUCA   1.033472  5        1.003298
+AGEG5YR 1.036700 12        1.001503
+
+[CATATAN] Model cacahan dijalankan pada sampel acak 50,000 baris demi efisiensi.
+
+--- Poisson vs Binomial Negatif ---
+Deviance/df Poisson      : 10.636 (>1 berarti overdispersi)
+Dispersi Pearson Poisson : 15.624 
+Dispersi Pearson NB      : 0.76 
+
+LRT Poisson vs NB:
+Likelihood ratio test
+
+Model 1: MENTHLTH ~ SEXVAR + EDUCA + AGEG5YR
+Model 2: MENTHLTH ~ SEXVAR + EDUCA + AGEG5YR
+  #Df  LogLik Df  Chisq Pr(>Chisq)    
+1  19 -303697                         
+2  20 -101450  1 404493  < 2.2e-16 ***
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+AIC:
+     df      AIC
+pois 19 607431.5
+nb   20 202940.6
+Theta (parameter overdispersi NB): 0.1731 
+
+--- Theta + CI 95% (profile likelihood) ---
+Profil pada 50000 baris (data yang sama dengan model)
+Theta NB               : 0.1731 
+CI 95% theta (profile) : 0.17 - 0.1761 
+
+--- IRR Binomial Negatif (data penuh) ---
+Theta NB data penuh      : 0.1736 
+Pearson dispersi NB penuh: 0.761 
+AIC NB data penuh        : 1510604 
+                    term estimate    CI_95_teks    p.value signif_0_05
+2        SEXVARPerempuan   1.4619 1.439 - 1.485  0.000e+00          ya
+3       EDUCASD ke bawah   1.0604 0.823 - 1.366  6.503e-01       tidak
+4               EDUCASMP   1.2673 0.988 - 1.626  6.243e-02       tidak
+5               EDUCASMA   0.9606 0.751 - 1.229  7.489e-01       tidak
+6       EDUCADiploma/SMK   0.9470 0.740 - 1.211  6.645e-01       tidak
+7  EDUCAPerguruan tinggi   0.6733 0.526 - 0.861  1.620e-03          ya
+8           AGEG5YR25-29   1.0518 1.003 - 1.103  3.767e-02          ya
+9           AGEG5YR30-34   0.9832 0.939 - 1.029  4.677e-01       tidak
+10          AGEG5YR35-39   0.8906 0.852 - 0.931  3.776e-07          ya
+11          AGEG5YR40-44   0.7955 0.761 - 0.831  3.452e-24          ya
+12          AGEG5YR45-49   0.7577 0.725 - 0.792  4.090e-34          ya
+13          AGEG5YR50-54   0.7055 0.676 - 0.737  1.279e-56          ya
+14          AGEG5YR55-59   0.6594 0.632 - 0.688  1.786e-83          ya
+15          AGEG5YR60-64   0.5707 0.548 - 0.594 2.704e-162          ya
+16          AGEG5YR65-69   0.4369 0.420 - 0.455  0.000e+00          ya
+17          AGEG5YR70-74   0.3924 0.377 - 0.409  0.000e+00          ya
+18          AGEG5YR75-79   0.3688 0.354 - 0.385  0.000e+00          ya
+19            AGEG5YR80+   0.2936 0.282 - 0.306  0.000e+00          ya
+
+--- Observasi vs harapan (desil prediksi, data penuh) ---
+   .dec     n    obs    exp mean_obs mean_exp  selisih  rasio persen_obs
+1     1 44161  78827  77735    1.785    1.760   1092.5 1.0141       4.81
+2     2 37983  93856  94818    2.471    2.496   -962.0 0.9899       5.73
+3     3 31736  85267  88799    2.687    2.798  -3532.4 0.9602       5.20
+4     4 38271 124479 128429    3.253    3.356  -3950.4 0.9692       7.59
+5     5 37404 141721 142400    3.789    3.807   -678.5 0.9952       8.65
+6     6 34056 150094 147611    4.407    4.334   2483.0 1.0168       9.16
+7     7 38358 189806 188839    4.948    4.923    966.6 1.0051      11.58
+8     8 37668 229593 218654    6.095    5.805  10938.9 1.0500      14.01
+9     9 37605 252935 248982    6.726    6.621   3952.9 1.0159      15.43
+10   10 34681 292505 303726    8.434    8.758 -11220.6 0.9631      17.85
+
+--- Struktur nol ---
+Proporsi nol observasi      : 59.8 %
+Proporsi nol prediksi (NB)  : 57.82 %
+Selisih                     : -1.98 pp
+
+Proporsi nol observasi menurut prediktor:
+   SEXVAR: 54.26%-65.66%
+  EDUCA: 57.18%-69.82%
+  AGEG5YR: 34.80%-79.42% 
+
+
+--- Perbandingan NB vs Zero-Inflated NB ---
+Vuong Non-Nested Hypothesis Test-Statistic: 
+(test-statistic is asymptotically distributed N(0,1) under the
+ null that the models are indistinguishible)
+-------------------------------------------------------------
+              Vuong z-statistic             H_A    p-value
+Raw                   -27.62018 model2 > model1 < 2.22e-16
+AIC-corrected         -27.58259 model2 > model1 < 2.22e-16
+BIC-corrected         -27.41683 model2 > model1 < 2.22e-16
+NULL
+     df      AIC
+nb   20 202940.6
+zinb 22 200005.4
+
+
+== 5. REGRESI LOGISTIK MULTINOMIAL ==
+
+Kategori acuan: Baik 
+
+--- Uji model keseluruhan (LRT) ---
+Likelihood ratio tests of Multinomial Models
+
+Response: GENHLTH
+                     Model Resid. df Resid. Dev   Test    Df LR stat. Pr(Chi)
+1                        1   1487688    1065878                              
+2 SEXVAR + EDUCA + AGEG5YR   1487616    1033591 1 vs 2    72 32286.85       0
+
+--- AIC ---
+   df     AIC
+m0  4 1065886
+m1 76 1033743
+
+--- Uji per prediktor (Anova type II) ---
+Analysis of Deviance Table (Type II tests)
+
+Response: GENHLTH
+        LR Chisq Df Pr(>Chisq)    
+SEXVAR     171.6  4  < 2.2e-16 ***
+EDUCA    24300.6 20  < 2.2e-16 ***
+AGEG5YR   8758.4 48  < 2.2e-16 ***
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+--- Relative Risk Ratio (RRR) + CI 95% ---
+        Respons              Kategori     RRR CI_lower CI_upper        z
+1   Sangat baik           (Intercept) 1.60647  1.03083  2.50356   2.0942
+2         Cukup           (Intercept) 2.18967  1.50158  3.19308   4.0721
+3         Buruk           (Intercept) 2.10398  1.46293  3.02593   4.0120
+4  Sangat buruk           (Intercept) 0.28841  0.18444  0.45099  -5.4512
+5   Sangat baik       SEXVARPerempuan 0.90217  0.88413  0.92058  -9.9895
+6         Cukup       SEXVARPerempuan 0.96298  0.94774  0.97846  -4.6365
+7         Buruk       SEXVARPerempuan 1.04692  1.02517  1.06914   4.2802
+8  Sangat buruk       SEXVARPerempuan 1.01364  0.98108  1.04728   0.8132
+9   Sangat baik      EDUCASD ke bawah 0.71719  0.45439  1.13198  -1.4276
+10        Cukup      EDUCASD ke bawah 0.97023  0.65957  1.42723  -0.1535
+11        Buruk      EDUCASD ke bawah 0.72939  0.50354  1.05654  -1.6691
+12 Sangat buruk      EDUCASD ke bawah 0.81611  0.52251  1.27469  -0.8932
+13  Sangat baik              EDUCASMP 0.47973  0.30650  0.75087  -3.2135
+14        Cukup              EDUCASMP 0.77376  0.52946  1.13078  -1.3250
+15        Buruk              EDUCASMP 0.43347  0.30113  0.62397  -4.4978
+16 Sangat buruk              EDUCASMP 0.60011  0.38709  0.93033  -2.2828
+17  Sangat baik              EDUCASMA 0.37380  0.24005  0.58206  -4.3552
+18        Cukup              EDUCASMA 0.49653  0.34084  0.72335  -3.6471
+19        Buruk              EDUCASMA 0.16498  0.11500  0.23669  -9.7861
+20 Sangat buruk              EDUCASMA 0.18317  0.11862  0.28286  -7.6560
+21  Sangat baik      EDUCADiploma/SMK 0.35260  0.22647  0.54898  -4.6149
+22        Cukup      EDUCADiploma/SMK 0.38460  0.26402  0.56026  -4.9785
+23        Buruk      EDUCADiploma/SMK 0.11185  0.07797  0.16046 -11.8978
+24 Sangat buruk      EDUCADiploma/SMK 0.11777  0.07626  0.18187  -9.6471
+25  Sangat baik EDUCAPerguruan tinggi 0.43723  0.28090  0.68055  -3.6649
+26        Cukup EDUCAPerguruan tinggi 0.26157  0.17959  0.38099  -6.9894
+27        Buruk EDUCAPerguruan tinggi 0.05021  0.03501  0.07203 -16.2506
+28 Sangat buruk EDUCAPerguruan tinggi 0.04133  0.02676  0.06384 -14.3624
+29  Sangat baik          AGEG5YR25-29 0.86580  0.81982  0.91436  -5.1756
+30        Cukup          AGEG5YR25-29 1.15837  1.10407  1.21535   6.0013
+31        Buruk          AGEG5YR25-29 1.32741  1.23698  1.42444   7.8681
+32 Sangat buruk          AGEG5YR25-29 1.69859  1.45402  1.98431   6.6792
+33  Sangat baik          AGEG5YR30-34 0.86121  0.81687  0.90797  -5.5393
+34        Cukup          AGEG5YR30-34 1.23607  1.18036  1.29441   9.0072
+35        Buruk          AGEG5YR30-34 1.44473  1.35080  1.54518  10.7276
+36 Sangat buruk          AGEG5YR30-34 1.93979  1.67514  2.24624   8.8537
+37  Sangat baik          AGEG5YR35-39 0.83126  0.78924  0.87552  -6.9829
+38        Cukup          AGEG5YR35-39 1.26027  1.20479  1.31831  10.0701
+39        Buruk          AGEG5YR35-39 1.49074  1.39613  1.59176  11.9356
+40 Sangat buruk          AGEG5YR35-39 2.38714  2.07767  2.74270  12.2824
+41  Sangat baik          AGEG5YR40-44 0.81221  0.77138  0.85521  -7.9029
+42        Cukup          AGEG5YR40-44 1.26008  1.20507  1.31761  10.1503
+43        Buruk          AGEG5YR40-44 1.64718  1.54513  1.75597  15.2939
+44 Sangat buruk          AGEG5YR40-44 3.04806  2.66912  3.48081  16.4544
+45  Sangat baik          AGEG5YR45-49 0.78469  0.74420  0.82739  -8.9685
+46        Cukup          AGEG5YR45-49 1.32872  1.26993  1.39022  12.3107
+47        Buruk          AGEG5YR45-49 1.91733  1.79907  2.04337  20.0399
+48 Sangat buruk          AGEG5YR45-49 4.02153  3.53249  4.57828  21.0370
+49  Sangat baik          AGEG5YR50-54 0.74004  0.70275  0.77932 -11.4094
+50        Cukup          AGEG5YR50-54 1.33379  1.27664  1.39350  12.8915
+51        Buruk          AGEG5YR50-54 2.07502  1.95197  2.20583  23.4041
+52 Sangat buruk          AGEG5YR50-54 5.33961  4.71892  6.04193  26.5701
+53  Sangat baik          AGEG5YR55-59 0.72303  0.68716  0.76078 -12.4908
+54        Cukup          AGEG5YR55-59 1.29524  1.24069  1.35219  11.7833
+55        Buruk          AGEG5YR55-59 2.21888  2.09086  2.35472  26.2880
+56 Sangat buruk          AGEG5YR55-59 6.55423  5.81190  7.39137  30.6566
+57  Sangat baik          AGEG5YR60-64 0.70700  0.67334  0.74233 -13.9349
+58        Cukup          AGEG5YR60-64 1.27564  1.22405  1.32940  11.5589
+59        Buruk          AGEG5YR60-64 2.23367  2.10953  2.36512  27.5468
+60 Sangat buruk          AGEG5YR60-64 6.53156  5.80442  7.34978  31.1649
+61  Sangat baik          AGEG5YR65-69 0.61404  0.58510  0.64442 -19.7982
+62        Cukup          AGEG5YR65-69 1.28508  1.23445  1.33778  12.2314
+63        Buruk          AGEG5YR65-69 2.07730  1.96322  2.19800  25.3700
+64 Sangat buruk          AGEG5YR65-69 5.22854  4.64372  5.88701  27.3327
+65  Sangat baik          AGEG5YR70-74 0.55893  0.53168  0.58758 -22.8089
+66        Cukup          AGEG5YR70-74 1.39973  1.34398  1.45778  16.2182
+67        Buruk          AGEG5YR70-74 2.32423  2.19562  2.46037  29.0403
+68 Sangat buruk          AGEG5YR70-74 5.87977  5.21973  6.62328  29.1600
+69  Sangat baik          AGEG5YR75-79 0.51525  0.48808  0.54393 -23.9904
+70        Cukup          AGEG5YR75-79 1.45600  1.39535  1.51929  17.3067
+71        Buruk          AGEG5YR75-79 2.51825  2.37456  2.67063  30.8115
+72 Sangat buruk          AGEG5YR75-79 6.33618  5.61474  7.15031  29.9362
+73  Sangat baik            AGEG5YR80+ 0.51954  0.49238  0.54819 -23.9049
+74        Cukup            AGEG5YR80+ 1.52835  1.46565  1.59373  19.8492
+75        Buruk            AGEG5YR80+ 2.73932  2.58648  2.90120  34.4021
+76 Sangat buruk            AGEG5YR80+ 7.28451  6.46972  8.20190  32.8123
+     p_value
+1  3.625e-02
+2  4.658e-05
+3  6.021e-05
+4  5.004e-08
+5  0.000e+00
+6  3.543e-06
+7  1.867e-05
+8  4.161e-01
+9  1.534e-01
+10 8.780e-01
+11 9.510e-02
+12 3.718e-01
+13 1.311e-03
+14 1.852e-01
+15 6.867e-06
+16 2.244e-02
+17 1.330e-05
+18 2.652e-04
+19 0.000e+00
+20 1.910e-14
+21 3.933e-06
+22 6.407e-07
+23 0.000e+00
+24 0.000e+00
+25 2.474e-04
+26 2.761e-12
+27 0.000e+00
+28 0.000e+00
+29 2.272e-07
+30 1.957e-09
+31 3.553e-15
+32 2.402e-11
+33 3.036e-08
+34 0.000e+00
+35 0.000e+00
+36 0.000e+00
+37 2.891e-12
+38 0.000e+00
+39 0.000e+00
+40 0.000e+00
+41 2.665e-15
+42 0.000e+00
+43 0.000e+00
+44 0.000e+00
+45 0.000e+00
+46 0.000e+00
+47 0.000e+00
+48 0.000e+00
+49 0.000e+00
+50 0.000e+00
+51 0.000e+00
+52 0.000e+00
+53 0.000e+00
+54 0.000e+00
+55 0.000e+00
+56 0.000e+00
+57 0.000e+00
+58 0.000e+00
+59 0.000e+00
+60 0.000e+00
+61 0.000e+00
+62 0.000e+00
+63 0.000e+00
+64 0.000e+00
+65 0.000e+00
+66 0.000e+00
+67 0.000e+00
+68 0.000e+00
+69 0.000e+00
+70 0.000e+00
+71 0.000e+00
+72 0.000e+00
+73 0.000e+00
+74 0.000e+00
+75 0.000e+00
+76 0.000e+00
+
+--- Model ordinal (polr) sebagai pembanding ---
+Call:
+MASS::polr(formula = f_mn, data = dat_ord, Hess = TRUE)
+
+Coefficients:
+                         Value Std. Error t value
+SEXVARPerempuan        0.04871   0.005973   8.155
+EDUCASD ke bawah      -0.10229   0.096386  -1.061
+EDUCASMP              -0.30863   0.094809  -3.255
+EDUCASMA              -1.00637   0.093666 -10.744
+EDUCADiploma/SMK      -1.27690   0.093656 -13.634
+EDUCAPerguruan tinggi -1.87916   0.093605 -20.075
+AGEG5YR25-29           0.28143   0.018173  15.486
+AGEG5YR30-34           0.34207   0.017446  19.607
+AGEG5YR35-39           0.39596   0.017039  23.239
+AGEG5YR40-44           0.45350   0.016850  26.914
+AGEG5YR45-49           0.56434   0.017046  33.106
+AGEG5YR50-54           0.65512   0.016473  39.768
+AGEG5YR55-59           0.71869   0.016156  44.485
+AGEG5YR60-64           0.72662   0.015507  46.858
+AGEG5YR65-69           0.71139   0.015171  46.891
+AGEG5YR70-74           0.82568   0.015355  53.774
+AGEG5YR75-79           0.90010   0.016060  56.046
+AGEG5YR80+             0.96380   0.015775  61.098
+
+Intercepts:
+                   Value    Std. Error t value 
+Sangat baik|Baik    -2.6145   0.0944   -27.7077
+Baik|Cukup          -0.8557   0.0943    -9.0745
+Cukup|Buruk          0.7736   0.0943     8.2055
+Buruk|Sangat buruk   2.3855   0.0944    25.2622
+
+Residual Deviance: 1037095.70 
+AIC: 1037139.70 
+AIC polr      : 1037140 
+AIC multinom : 1033744 
+
+--- Uji asumsi proportional odds (LRT: polr vs multinom) ---
+logLik polr     : -518547.9  (df = 22 )
+logLik multinom : -516795.7  (df = 76 )
+Statistik LRT   : 3504.207  dengan df = 54 
+p-value         : < 1e-300 
+AIC polr        : 1.037.139.70 
+AIC multinom    : 1.033.743.50 
+
+HASIL: asumsi proportional odds DILANGGAR (p < 0,05).
+-> Model ordinal (polr) TIDAK boleh dipakai; multinomial lebih tepat,
+   dan AIC-nya juga lebih kecil ( 1.033.743.50 < 1.037.139.70 ).
+Warning messages:
+1: In prettyNum(.Internal(format(x, trim, digits, nsmall, width, 3L,  :
+  'big.mark' and 'decimal.mark' are both '.', which could be confusing
+2: In prettyNum(.Internal(format(x, trim, digits, nsmall, width, 3L,  :
+  'big.mark' and 'decimal.mark' are both '.', which could be confusing
+3: In prettyNum(.Internal(format(x, trim, digits, nsmall, width, 3L,  :
+  'big.mark' and 'decimal.mark' are both '.', which could be confusing
+4: In prettyNum(.Internal(format(x, trim, digits, nsmall, width, 3L,  :
+  'big.mark' and 'decimal.mark' are both '.', which could be confusing
+
+--- Evaluasi kecocokan model ---
+Akurasi klasifikasi : 0.3786 
+Pseudo R2 (McFadden): 0.0303 
+      Prediiksi       Aktual  Freq
+1          Baik         Baik 69362
+2   Sangat baik         Baik     0
+3         Cukup         Baik 54476
+4         Buruk         Baik   871
+5  Sangat buruk         Baik     0
+6          Baik  Sangat baik 32823
+7   Sangat baik  Sangat baik     0
+8         Cukup  Sangat baik 21577
+9         Buruk  Sangat baik   470
+10 Sangat buruk  Sangat baik     0
+11         Baik        Cukup 51853
+12  Sangat baik        Cukup     0
+13        Cukup        Cukup 68655
+14        Buruk        Cukup  2192
+15 Sangat buruk        Cukup     0
+16         Baik        Buruk 15483
+17  Sangat baik        Buruk     0
+18        Cukup        Buruk 34193
+19        Buruk        Buruk  2775
+20 Sangat buruk        Buruk     0
+21         Baik Sangat buruk  3970
+22  Sangat baik Sangat buruk     0
+23        Cukup Sangat buruk 12087
+24        Buruk Sangat buruk  1136
+25 Sangat buruk Sangat buruk     0
+
+
+== 6. ANALISIS SENSITIVITAS (bobot survei) ==
+
+--- Proporsi respons berbobot (perbandingan dengan tanpa bobot) ---
+GENHLTH
+        Baik  Sangat baik        Cukup        Buruk Sangat buruk 
+    67998001     33801303     70732324     31202723      9209827 
+GENHLTH
+        Baik  Sangat baik        Cukup        Buruk Sangat buruk 
+       31.93        15.87        33.22        14.65         4.32 
+
+CI 95% tiap kategori:
+  Baik           31.93%  (95% CI 31.60% - 32.27%)
+  Sangat baik    15.87%  (95% CI 15.60% - 16.15%)
+  Cukup          33.22%  (95% CI 32.88% - 33.56%)
+  Buruk          14.65%  (95% CI 14.39% - 14.92%)
+  Sangat buruk   4.32%  (95% CI 4.19% - 4.47%)
+
+--- Multinomial berbobot (bobot masuk sebagai weights) ---
+Catatan: titik estimasi sudah memperhitungkan bobot; standar error di bawah
+belum memperhitungkan efek strata/PSU. Bandingkan dengan model tanpa bobot.
+Bobot dinormalkan ke rata-rata 1 (bobot relatif) agar n.eff. tetap = jumlah baris;
+jika dibiarkan mentah, SE jadi terlalu kecil karena bobot diperlakukan
+sebagai jumlah kasus efektif.
+
+             (Intercept) SEXVARPerempuan EDUCASD ke bawah EDUCASMP EDUCASMA
+Sangat baik       1.4901          0.8449           0.8495   0.6020   0.4500
+Cukup             2.9522          0.9817           0.7662   0.6061   0.3656
+Buruk             2.6156          1.0782           0.6412   0.3443   0.1299
+Sangat buruk      0.4729          1.0966           0.5633   0.3667   0.1161
+             EDUCADiploma/SMK EDUCAPerguruan tinggi AGEG5YR25-29 AGEG5YR30-34
+Sangat baik            0.4150                0.4946       0.8654       0.9000
+Cukup                  0.2920                0.1998       1.1567       1.2289
+Buruk                  0.0872                0.0375       1.4069       1.4738
+Sangat buruk           0.0710                0.0262       1.6995       1.5504
+             AGEG5YR35-39 AGEG5YR40-44 AGEG5YR45-49 AGEG5YR50-54 AGEG5YR55-59
+Sangat baik        0.8707       0.8262       0.7752       0.7613       0.7665
+Cukup              1.2960       1.2225       1.2888       1.2367       1.2845
+Buruk              1.5756       1.6458       1.9125       1.9979       2.2658
+Sangat buruk       1.9931       2.3499       3.3289       4.3677       5.8288
+             AGEG5YR60-64 AGEG5YR65-69 AGEG5YR70-74 AGEG5YR75-79 AGEG5YR80+
+Sangat baik        0.7147       0.5709       0.5447       0.5055     0.5214
+Cukup              1.2475       1.2197       1.3373       1.4569     1.4404
+Buruk              2.3334       2.1707       2.3990       2.5646     2.6131
+Sangat buruk       5.6802       4.6175       5.8662       5.7931     6.4265
+
+Koefisien model tanpa bobot untuk perbandingan:
+             (Intercept) SEXVARPerempuan EDUCASD ke bawah EDUCASMP EDUCASMA
+Sangat baik       1.6065          0.9022           0.7172   0.4797   0.3738
+Cukup             2.1897          0.9630           0.9702   0.7738   0.4965
+Buruk             2.1040          1.0469           0.7294   0.4335   0.1650
+Sangat buruk      0.2884          1.0136           0.8161   0.6001   0.1832
+             EDUCADiploma/SMK EDUCAPerguruan tinggi AGEG5YR25-29 AGEG5YR30-34
+Sangat baik            0.3526                0.4372       0.8658       0.8612
+Cukup                  0.3846                0.2616       1.1584       1.2361
+Buruk                  0.1119                0.0502       1.3274       1.4447
+Sangat buruk           0.1178                0.0413       1.6986       1.9398
+             AGEG5YR35-39 AGEG5YR40-44 AGEG5YR45-49 AGEG5YR50-54 AGEG5YR55-59
+Sangat baik        0.8313       0.8122       0.7847       0.7400       0.7230
+Cukup              1.2603       1.2601       1.3287       1.3338       1.2952
+Buruk              1.4907       1.6472       1.9173       2.0750       2.2189
+Sangat buruk       2.3871       3.0481       4.0215       5.3396       6.5542
+             AGEG5YR60-64 AGEG5YR65-69 AGEG5YR70-74 AGEG5YR75-79 AGEG5YR80+
+Sangat baik        0.7070       0.6140       0.5589       0.5153     0.5195
+Cukup              1.2756       1.2851       1.3997       1.4560     1.5283
+Buruk              2.2337       2.0773       2.3242       2.5182     2.7393
+Sangat buruk       6.5316       5.2285       5.8798       6.3362     7.2845
+
+--- Model cacahan berbobot (svyglm, quasipoisson) ---
+                         Estimate Std. Error     t value      Pr(>|t|)
+(Intercept)            1.46474456 0.17596249   8.3241864  8.519386e-17
+SEXVARPerempuan        0.36827167 0.01327926  27.7328549 4.186948e-169
+EDUCASD ke bawah       0.37219762 0.18761725   1.9838135  4.727738e-02
+EDUCASMP               0.52062980 0.17724296   2.9373792  3.310195e-03
+EDUCASMA               0.38205364 0.17561008   2.1755793  2.958737e-02
+EDUCADiploma/SMK       0.34667163 0.17555619   1.9747047  4.830241e-02
+EDUCAPerguruan tinggi  0.01806761 0.17545548   0.1029755  9.179825e-01
+AGEG5YR25-29           0.02299586 0.02398487   0.9587654  3.376776e-01
+AGEG5YR30-34          -0.03870959 0.02504140  -1.5458234  1.221481e-01
+AGEG5YR35-39          -0.16663777 0.02492938  -6.6843921  2.322123e-11
+AGEG5YR40-44          -0.24944672 0.02704334  -9.2239604  2.877624e-20
+AGEG5YR45-49          -0.29508226 0.03633881  -8.1203067  4.664171e-16
+AGEG5YR50-54          -0.38042516 0.02749806 -13.8346191  1.615605e-43
+AGEG5YR55-59          -0.43939124 0.02840065 -15.4711712  5.647213e-54
+AGEG5YR60-64          -0.55844151 0.02819962 -19.8031550  3.104019e-87
+AGEG5YR65-69          -0.76328883 0.03416859 -22.3389040 1.832752e-110
+AGEG5YR70-74          -0.89984359 0.03536574 -25.4439374 1.094402e-142
+AGEG5YR75-79          -0.95418861 0.03764292 -25.3484188 1.237325e-141
+AGEG5YR80+            -1.16546959 0.04366432 -26.6915764 8.313536e-157
+
+
+== 7. BERKAS KELUARAN ==
+ [1] "figures/gambar1_distribusi_respons.png"                  
+ [2] "figures/gambar2_histogram_cacahan.png"                   
+ [3] "figures/gambar3_cacahan_by_sex.png"                      
+ [4] "figures_backup_1204/gambar1_distribusi_respons.png"      
+ [5] "figures_backup_1204/gambar2_histogram_cacahan.png"       
+ [6] "figures_backup_1204/gambar3_cacahan_by_sex.png"          
+ [7] "full_pipeline_log.txt"                                   
+ [8] "nb_evaluasi_log.txt"                                     
+ [9] "sessionInfo.txt"                                         
+[10] "tables/tab00_cuplikan_data_100baris.csv"                 
+[11] "tables/tab00_data_hilang.csv"                            
+[12] "tables/tab01_frekuensi_respons.csv"                      
+[13] "tables/tab01b_distribusi_cacahan.csv"                    
+[14] "tables/tab02_kontingensi_AGEG5YR.csv"                    
+[15] "tables/tab02_kontingensi_EDUCA.csv"                      
+[16] "tables/tab02_kontingensi_SEXVAR.csv"                     
+[17] "tables/tab03_chi_square.csv"                             
+[18] "tables/tab04_irr_binomial_negatif.csv"                   
+[19] "tables/tab04b_irr_nb_data_penuh.csv"                     
+[20] "tables/tab04c_uji_overdispersi_nb.csv"                   
+[21] "tables/tab04d_perbandingan_model_cacahan.csv"            
+[22] "tables/tab05_rrr_multinomial.csv"                        
+[23] "tables/tab05b_uji_proportional_odds.csv"                 
+[24] "tables/tab06_klasifikasi.csv"                            
+[25] "tables/tab07_proporsi_berbobot.csv"                      
+[26] "tables/tab08_perbandingan_bobot.csv"                     
+[27] "tables/tab09_gof_nb.csv"                                 
+[28] "tables/tab10_struktur_nol_nb.csv"                        
+[29] "tables_backup_1204/tab00_cuplikan_data_100baris.csv"     
+[30] "tables_backup_1204/tab00_data_hilang.csv"                
+[31] "tables_backup_1204/tab01_frekuensi_respons.csv"          
+[32] "tables_backup_1204/tab01b_distribusi_cacahan.csv"        
+[33] "tables_backup_1204/tab02_kontingensi_AGEG5YR.csv"        
+[34] "tables_backup_1204/tab02_kontingensi_EDUCA.csv"          
+[35] "tables_backup_1204/tab02_kontingensi_SEXVAR.csv"         
+[36] "tables_backup_1204/tab03_chi_square.csv"                 
+[37] "tables_backup_1204/tab04_irr_binomial_negatif.csv"       
+[38] "tables_backup_1204/tab04b_irr_nb_data_penuh.csv"         
+[39] "tables_backup_1204/tab04c_uji_overdispersi_nb.csv"       
+[40] "tables_backup_1204/tab04d_perbandingan_model_cacahan.csv"
+[41] "tables_backup_1204/tab05_rrr_multinomial.csv"            
+[42] "tables_backup_1204/tab05b_uji_proportional_odds.csv"     
+[43] "tables_backup_1204/tab06_klasifikasi.csv"                
+[44] "tables_backup_1204/tab07_proporsi_berbobot.csv"          
+[45] "tables_backup_1204/tab08_perbandingan_bobot.csv"         
+[46] "tables_backup_1204/tab09_gof_nb.csv"                     
+[47] "tables_backup_1204/tab10_struktur_nol_nb.csv"            
+
+== RINGKASAN UNTUK LAPORAN (Bab IV) ==
+Jumlah baris analisis : 371923 
+Respons / acuan        : GENHLTH / Baik 
+Model                  : multinomial ~ SEXVAR + EDUCA + AGEG5YR 
+LRT model penuh, p     : 0 
+Pseudo R2 (McFadden)   : 0.0303 
+Akurasi klasifikasi    : 0.3786 
+
+Tulis laporan dengan kalimat sendiri; jangan menempel keluaran ini mentah.

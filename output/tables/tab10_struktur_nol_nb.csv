@@ -1,0 +1,5 @@
+"Besaran","Nilai"
+"Proporsi nol observasi (%)","59.8"
+"Proporsi nol prediksi NB (%)","57.82"
+"Selisih (pp)","-1.98"
+"Rentang proporsi nol observasi per prediktor","SEXVAR: 54.26%-65.66%; EDUCA: 57.18%-69.82%; AGEG5YR: 34.80%-79.42%"

@@ -1,0 +1,18 @@
+"Besaran","Nilai"
+"Pearson dispersi Poisson",15.624
+"Pearson dispersi NB",0.76
+"Theta NB",0.1731
+"CI bawah theta (95%)",0.17
+"CI atas theta (95%)",0.1761
+"Statistik LRT (chi2)",404492.944
+"df LRT",1
+"p-value LRT",0
+"AIC Poisson",607431.52
+"AIC NB",202940.57
+"logLik NB",-101450.287
+"jumlah baris model (sampel acak)",50000
+"jumlah baris data penuh",371923
+"Theta NB (data penuh)",0.1736
+"Pearson dispersi NB (data penuh)",0.761
+"AIC NB (data penuh)",1510603.83
+"logLik NB (data penuh)",-755281.914

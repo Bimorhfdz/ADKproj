@@ -1,0 +1,2 @@
+"Uji","Stat_LRT","df","p_value","logLik_polr","logLik_multinom","AIC_polr","AIC_multinom","Kesimpulan"
+"LRT proportional odds (polr vs multinom)",3504.207,54,0,-518547.852,-516795.749,1037139.7,1033743.5,"Asumsi proportional odds DILANGGAR -> pakai multinomial"

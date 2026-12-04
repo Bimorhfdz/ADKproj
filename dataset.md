@@ -39,8 +39,18 @@ PENTING: nama dan kode di bawah ditulis dari ingatan umum, BELUM diverifikasi. C
 - Umur (`_AGEG5YR`), jenis kelamin (`SEXVAR`), pendidikan (`EDUCA`), pendapatan (`_INCOMG1` atau sejenisnya), status kerja (`EMPLOY1`), aktivitas fisik, merokok, BMI.
 - Gunakan prediktor yang tidak terlalu berkorelasi, dan cek multikolinearitas (VIF).
 
-### Variabel desain survei
+### Variabel desain survei (sudah diverifikasi ke codebook CDC 2023)
 - `_LLCPWT` (bobot akhir), `_STSTR` (strata), `_PSU` (PSU)
+
+Temuan dari codebook `USCODE23_LLCP_021924.HTML` (sudah dicek, bukan asumsi):
+- `_PSU` = "Primary Sampling Unit (Equal to Annual Sequence Number)", nilainya
+  unik untuk sebuah state dalam setahun.
+- `_STSTR` = "Sample Design Stratification Variable"; tiap stratum hanya berisi
+  satu state. Konsekuensinya: di dalam satu stratum, satu PSU hanya memuat SATU
+  responden, dan 101 dari 2.146 stratum hanya punya 1 PSU (harus ditangani dengan
+  `options(survey.lonely.psu = "certainty")`).
+- Tidak ada replicate weight (BRR/JK) di berkas publik 2023 — sudah dicek
+  seluruh 350 kolom. Estimasi varian hanya lewat `strata` + `ids` + `weights`.
 
 ## 4. Penanganan data hilang (aturan umum)
 - Kode "tidak tahu", "menolak", dan blank diubah menjadi `NA`.
@@ -53,6 +63,16 @@ Centers for Disease Control and Prevention (2024). *Behavioral Risk Factor Surve
 
 ## 6. Hal yang masih harus diputuskan kelompok
 - [ ] Tema kelompok (dari pembagian dosen): ______
-- [ ] Respons multinomial yang dipilih: ______
-- [ ] Respons cacahan (jika tema memerlukan binomial negatif): ______
-- [ ] Prediktor final: ______
+- [x] Respons multinomial yang dipilih: `GENHLTH` (status kesehatan umum, 5 kategori ordinal; acuan model = "Baik")
+- [x] Respons cacahan (jika tema memerlukan binomial negatif): `MENTHLTH` (hari kesehatan mental buruk, 0–30 hari)
+- [x] Prediktor final: `SEXVAR` (jenis kelamin), `EDUCA` (pendidikan), `AGEG5YR` (kelompok umur 5 tahun)
+
+Alasan singkat (bisa dipakai saat ditanya dosen):
+- `GENHLTH` terisi untuk hampir semua responden, kategorinya jelas terurut, dan definisi
+  di codebook CDC tidak ambigu.
+- `MENTHLTH` dipakai sebagai model cacahan tersendiri (binominal negatif) untuk
+  menunjukkan konteks "hari", bukan sekadar pelengkap.
+- Ketiga prediktor tersedia lengkap, substantif jelas hubungannya dengan kesehatan,
+  dan multikolinearitas sudah dicek dengan `car::vif`.
+- Tidak ada kategori yang digabung: frekuensi tiap kategori sudah besar
+  (lihat `output/tables/tab01_frekuensi_respons.csv`).

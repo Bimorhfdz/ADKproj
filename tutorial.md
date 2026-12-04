@@ -3,6 +3,14 @@
 Baca dulu `dataset.md` (data, variabel) dan `sprint.md` (aturan dan jadwal).
 Nama variabel di bawah adalah contoh. Sesuaikan dengan codebook dan tema kelompok.
 
+> **Catatan untuk project ini:** contoh di bawah memakai beberapa skrip
+> (`01_clean.R`, `02_eda.R`, ...) sebagai materi ajar. Di project ini seluruh
+> analisisnya digabung dalam **satu** skrip `R/analisis_kategorik.R` (dosen
+> mewajibkan syntax berupa berkas `.R` terpisah agar bisa direproduksi, dan
+> kelompok meminta satu file agar mudah dijalankan). Skrip punya dua mode:
+> `MODE <- "full"` (pipeline utuh dari XPT) dan `MODE <- "nb"` (hanya evaluasi
+> binomial negatif dari data bersih, ±70 detik).
+
 ## 1. Setup
 1. Pasang R (https://cran.r-project.org) dan VSCode.
 2. Di VSCode pasang ekstensi **R** (REditorSupport). Di R console jalankan: `install.packages("languageserver")`.
@@ -13,6 +21,33 @@ install.packages(c("haven","dplyr","tidyr","ggplot2","nnet","MASS","pscl",
 ```
 4. Buat struktur folder seperti di `sprint.md`, lalu buka folder itu di VSCode. Set `set.seed(...)` di awal bila ada proses acak.
 
+> Paket di atas sebenarnya **tidak perlu diinstal manual** untuk project ini:
+> `R/analisis_kategorik.R` mengecek sendiri dan mengunduh paket yang kurang
+> saat dijalankan. Perintah manual di atas hanya mempercepat.
+
+## 1B. Menjalankan di RStudio
+
+Untuk project ini, RStudio adalah cara paling praktis:
+
+1. Buka `R/analisis_kategorik.R` (File → Open File).
+2. Cek `MODE` di baris 33:
+   - `MODE <- "full"` → seluruh pipeline (± 30–45 menit).
+   - `MODE <- "nb"` → hanya evaluasi binomial negatif (± 70 detik).
+3. Klik **Source** (atau `Source("R/analisis_kategorik.R")` di console).
+
+Yang perlu diketahui:
+
+- **Sesi RStudio tidak ikut tertutup** setelah mode `"nb"` selesai. Skrip hanya
+  memanggil `quit()` kalau dijalankan non-interaktif (`Rscript`).
+- **Hasilnya bukan variabel di panel Environment.** Semua keluaran ditulis ke
+  `output/tables/*.csv` dan `output/figures/*.png`. Untuk melihat isinya dari
+  RStudio: `file.edit("output/tables/tab04c_uji_overdispersi_nb.csv")`.
+- **Folder project terdeteksi otomatis** (skrip mencari `sprint.md`), jadi
+  jalan walau RStudio dibuka dari folder lain.
+- **Kalau terlihat "hang" di awal**, itu `read_xpt` sedang membaca XPT 1,2 GB.
+  Jangan klik Stop — tunggu. Butuh RAM 8 GB, tapi butuh waktu.
+- Kalau RAM terbatas dan tidak mau menunggu pipeline penuh, jalankan **per
+  bagian**: letakkan kursor di dalam satu bagian, lalu `Ctrl+Enter`.
 ## 2. Baca data (hanya kolom yang dipakai)
 ```r
 # R/01_clean.R
@@ -26,6 +61,8 @@ Nama berawalan garis bawah sering bermasalah di R. Ganti nama:
 ```r
 names(raw) <- sub("^_", "", names(raw))   # AGEG5YR, SMOKER3, LLCPWT, ...
 ```
+> `sub("^_", "", ...)` aman karena mengganti **nama**, bukan posisi kolom.
+> Yang berbahaya adalah `names(d) <- c(...)` — lihat catatan jebakan di bagian 6.
 
 ## 3. Pembersihan
 ```r
@@ -121,11 +158,29 @@ Jika `glm.nb` atau `zeroinfl` lambat, jalankan pada sampel acak (`dplyr::slice_s
 Model utama boleh tanpa bobot (nyatakan alasannya). Sebagai pembanding:
 ```r
 library(survey)
+# WAJIB untuk BRFSS 2023 — tanpa ini, survey berhenti dengan
+# "Stratum (xxxx) has only one PSU at stage 1".
+# Alasannya: _PSU = Annual Sequence Number (unik per state), tiap stratum hanya
+# berisi satu state, sehingga 101 dari 2.146 stratum hanya punya 1 PSU.
+# "certainty" = PSU tunggal dianggap pasti, tidak menambah variance.
+options(survey.lonely.psu = "certainty")
+
 des <- svydesign(ids = ~PSU, strata = ~STSTR, weights = ~LLCPWT,
                  data = dat, nest = TRUE)
 svyglm(MENTHLTH ~ AGEG5YR + SEXVAR + EDUCA, design = des, family = quasipoisson)
 ```
 Bandingkan arah dan besar efeknya dengan model tanpa bobot. Baca panduan bobot CDC (link di `dataset.md`).
+
+> **Dua jebakan `read_xpt` yang sudah pernah menimpa proyek ini:**
+> 1. `col_select` **tidak** mengubah urutan kolom — hasilnya tetap urutan file di
+>    dalam XPT. Kalau mau menama kolom ulang berdasarkan posisi, hasilnya
+>    bergeser dan analisisnya jadi bohong tanpa error. Selalu cek `names(d)`
+>    dulu, lalu pilih kolom secara eksplisit: `d[, c("GENHLTH", "STSTR", ...)]`.
+> 2. `svydesign` di BRFSS 2023 butuh `options(survey.lonely.psu = "certainty")`
+>    seperti di atas. Tanpa itu, bagian 6 gagal di tengah jalan.
+>
+> Karena file XPT-nya 1,2 GB, `read_xpt` butuh waktu beberapa menit dan RAM
+> besar. Kalau R kehabisan memori, baca kolom yang paling diperlukan saja.
 
 ## 7. Menyimpan hasil
 ```r

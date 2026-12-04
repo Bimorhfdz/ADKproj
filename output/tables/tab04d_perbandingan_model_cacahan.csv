@@ -1,0 +1,4 @@
+"Model","Deviance_df","Pearson_disp","Theta","AIC","logLik"
+"Poisson",10.636,15.624,NA,607431.52,-303696.76
+"Binomial Negatif",0.789,0.76,0.1731,202940.57,-101450.29
+"Zero-Inflated NB",NA,0.913,0.8096,200005.41,-99980.7

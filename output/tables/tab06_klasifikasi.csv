@@ -1,0 +1,26 @@
+"Prediiksi","Aktual","Freq"
+"Baik","Baik",69362
+"Sangat baik","Baik",0
+"Cukup","Baik",54476
+"Buruk","Baik",871
+"Sangat buruk","Baik",0
+"Baik","Sangat baik",32823
+"Sangat baik","Sangat baik",0
+"Cukup","Sangat baik",21577
+"Buruk","Sangat baik",470
+"Sangat buruk","Sangat baik",0
+"Baik","Cukup",51853
+"Sangat baik","Cukup",0
+"Cukup","Cukup",68655
+"Buruk","Cukup",2192
+"Sangat buruk","Cukup",0
+"Baik","Buruk",15483
+"Sangat baik","Buruk",0
+"Cukup","Buruk",34193
+"Buruk","Buruk",2775
+"Sangat buruk","Buruk",0
+"Baik","Sangat buruk",3970
+"Sangat baik","Sangat buruk",0
+"Cukup","Sangat buruk",12087
+"Buruk","Sangat buruk",1136
+"Sangat buruk","Sangat buruk",0

@@ -27,6 +27,11 @@ PREDICTOR <- c("SEXVAR", "EDUCA", "AGEG5YR")
 # BRFSS 2023 +/- 433.000 baris; glm.nb & zeroinfl cukup berat.
 MAX_ROWS_MODEL <- 50000
 
+# MODE = "full" : seluruh pipeline (baca XPT 1,2 GB -> ~30-45 menit)
+# MODE = "nb"   : HANYA evaluasi binomial negatif dari data/clean/dat_clean.rds
+#                 (~70 detik; dipakai untuk cek cepat bagian 4.2)
+MODE <- "full"
+
 set.seed(20261206)  # agar sampling replikasi
 
 # ===================== 0.1. Deteksi folder project ==========================
@@ -74,6 +79,285 @@ dir.create("output/tables",  recursive = TRUE, showWarnings = FALSE)
 dir.create("output/figures", recursive = TRUE, showWarnings = FALSE)
 dir.create("data/clean",   recursive = TRUE, showWarnings = FALSE)
 
+# sessionInfo ditulis ke berkas tanpa menelan output console.
+# tryCatch/finally dipakai supaya sink-nya PASTI ditutup, termasuk kalau
+# print(sessionInfo()) gagal di tengah jalan -- kalau tidak, seluruh output
+# console RStudio ikut masuk ke file dan console terlihat "kosong".
+tulis_session_info <- function(berkas = "output/sessionInfo.txt") {
+  tryCatch({
+    sink(berkas)
+    print(sessionInfo())
+  }, finally = sink())
+}
+
+# ===================== 0.3. Fungsi evaluasi binomial negatif ================
+# CI koefisien dihitung MANUAL dari vcov (Wald), bukan lewat confint().
+# Alasan: MASS::confint.glm memakai PROFILE LIKELIHOOD -- untuk tiap
+# koefisien model harus difit ulang berkali-kali. Pada 371.923 baris dengan
+# 20 parameter, proses ini berjalan > 2 menit (belum selesai) per model.
+# Wald dari vcov memberi hasil yang sama persis untuk model besar, dan
+# memang pendekatan standar pada sampel besar.
+wald_ci <- function(model, level = 0.95) {
+  b  <- coef(model)
+  se <- sqrt(diag(vcov(model)))
+  z  <- qnorm(1 - (1 - level) / 2)
+  data.frame(
+    term        = names(b),
+    estimate    = exp(b),
+    # SE di skala LOG (bukan skala IRR) --- estimate/conf.* sudah di-exponent.
+    # Namanya sengaja diberi suffix _log supaya tidak salah dibaca.
+    std.error_log = se,
+    statistic   = b / se,
+    p.value     = 2 * pnorm(-abs(b / se)),
+    conf.low    = exp(b - z * se),
+    conf.high   = exp(b + z * se),
+    row.names   = NULL
+  )
+}
+
+# Satu implementasi dipakai oleh dua jalur:
+#   - MODE = "nb"   -> jalur cepat, hanya memanggil fungsi ini
+#   - MODE = "full" -> dipanggil dari bagian 4.2 skrip utama
+evaluasi_nb <- function(dat, pred_ada, RESP_CNT, max_rows = MAX_ROWS_MODEL) {
+
+  d_nb <- dat
+  if (!is.null(max_rows) && nrow(d_nb) > max_rows) {
+    # Benih di-set DI DALAM fungsi, bukan hanya di awal skrip. Kalau andalanya
+    # RNG global, subsampel 50.000 baris akan berbeda antara MODE "full" dan
+    # MODE "nb" (karena urutan pemanggilan berbeda) -- padahal keduanya harus
+    # menghasilkan angka yang sama supaya bisa saling dicek.
+    set.seed(20261206)
+    d_nb <- slice_sample(d_nb, n = max_rows)
+    cat("\n[CATATAN] Model cacahan dijalankan pada sampel acak",
+        format(nrow(d_nb), big.mark = ","), "baris demi efisiensi.\n")
+  }
+
+  f_cnt <- reformulate(pred_ada, response = RESP_CNT)
+  cat("\n--- Poisson vs Binomial Negatif ---\n")
+  pois <- glm(f_cnt, family = poisson, data = d_nb)
+  nb   <- glm.nb(f_cnt, data = d_nb)
+
+  # Dispersi overdispersi harus pakai residu PEARSON. Untuk poisson, residu
+  # default glm adalah residu DEVIANCE, bukan Pearson -- memakai residu
+  # default akan menghasilkan angka yang terlalu kecil (1,7 vs 15,6).
+  disp_pois <- sum(residuals(pois, type = "pearson")^2) / df.residual(pois)
+  disp_nb   <- sum(residuals(nb,   type = "pearson")^2) / df.residual(nb)
+  cat("Deviance/df Poisson      :", round(deviance(pois) / df.residual(pois), 3),
+      "(>1 berarti overdispersi)\n")
+  cat("Dispersi Pearson Poisson :", round(disp_pois, 3), "\n")
+  cat("Dispersi Pearson NB      :", round(disp_nb, 3), "\n")
+
+  cat("\nLRT Poisson vs NB:\n")
+  lrt_cnt <- lrtest(pois, nb)
+  print(lrt_cnt)
+  cat("\nAIC:\n")
+  print(AIC(pois, nb))
+  cat("Theta (parameter overdispersi NB):", round(nb$theta, 4), "\n")
+
+  write.csv(wald_ci(nb),
+            "output/tables/tab04_irr_binomial_negatif.csv", row.names = FALSE)
+
+  # --- Theta + CI 95% lewat profile likelihood ------------------------------
+  # Profile likelihood(theta) maximized dengan theta DIKUNCI. Cara: family
+  # MASS::negative.binomial(theta) mengunci theta. (glm.nb(init.theta=) TIDAK
+  # mengunci theta -- theta tetap diestimasi, jadi kurvanya datar dan CI
+  # tidak bisa dihitung dari situ.)
+  cat("\n--- Theta + CI 95% (profile likelihood) ---\n")
+  # Profil dihitung pada data YANG SAMA dengan model (d_nb, 50.000 baris),
+  # bukan subsampel terpisah: kalau profilnya dihitung pada data lain,
+  # ln-likelihood maksimumnya tidak sebanding dengan ln-likelihood model,
+  # sehingga batas CI-nya tidak valid.
+  ll_fixed <- function(theta) {
+    fam <- try(MASS::negative.binomial(theta = theta), silent = TRUE)
+    if (inherits(fam, "try-error")) return(NA_real_)
+    m <- try(glm(f_cnt, family = fam, data = d_nb), silent = TRUE)
+    if (inherits(m, "try-error")) return(NA_real_)
+    as.numeric(logLik(m))
+  }
+  th0   <- nb$theta
+  ll_max <- as.numeric(logLik(nb))
+  cut_ll <- ll_max - 0.5 * qchisq(0.95, 1)   # cutoff chi2 1 df = 1,92
+  # Batas CI dicari sebagai akar ll(theta) - cut_ll = 0 di kedua sisi
+  # estimasi. Versi lama memakai grid kasar dan mengambil titik UJUNG grid
+  # ("below[1]" dan "rev(below)[1]"), sehingga hasilnya bukan interval
+  # likelihood melainkan sekadar rentang grid.
+  cari_akar <- function(lo, hi) {
+    r <- try(uniroot(function(th) ll_fixed(th) - cut_ll,
+                     lower = lo, upper = hi, tol = 1e-4), silent = TRUE)
+    if (inherits(r, "try-error")) return(NA_real_)
+    r$root
+  }
+  theta_lo <- cari_akar(th0 * 0.2, th0)
+  theta_hi <- cari_akar(th0, th0 * 5)
+  cat("Profil pada", nrow(d_nb), "baris (data yang sama dengan model)\n")
+  cat("Theta NB               :", round(th0, 4), "\n")
+  cat("CI 95% theta (profile) :", round(theta_lo, 4), "-", round(theta_hi, 4), "\n")
+
+  # lrtest mengembalikan kolom langsung, bukan matriks "statistic"
+  lrt_chisq <- lrt_cnt$Chisq[2]
+  lrt_df    <- lrt_cnt$Df[2]
+  lrt_p     <- lrt_cnt$`Pr(>Chisq)`[2]
+
+  # --- IRR binomial negatif pada DATA PENUH ---------------------------------
+  # IRR di tab04 berasal dari sub-sampel 50.000 baris. Untuk Bab IV dipakai
+  # estimasi data penuh supaya tidak bergantung pada sub-sampel.
+  cat("\n--- IRR Binomial Negatif (data penuh) ---\n")
+  nb_full <- glm.nb(f_cnt, data = dat)
+  disp_nb_full <- sum(residuals(nb_full, type = "pearson")^2) / df.residual(nb_full)
+  cat("Theta NB data penuh      :", round(nb_full$theta, 4), "\n")
+  cat("Pearson dispersi NB penuh:", round(disp_nb_full, 3), "\n")
+  cat("AIC NB data penuh        :", round(AIC(nb_full), 2), "\n")
+
+  # Angka data penuh ikut ditulis ke tab04c (bukan hanya dicetak ke konsol),
+  # supaya tabel "Data penuh" di laporan bisa diverifikasi dari berkas CSV.
+  write.csv(data.frame(
+    Besaran = c("Pearson dispersi Poisson", "Pearson dispersi NB",
+                "Theta NB", "CI bawah theta (95%)", "CI atas theta (95%)",
+                "Statistik LRT (chi2)", "df LRT", "p-value LRT",
+                "AIC Poisson", "AIC NB", "logLik NB",
+                "jumlah baris model (sampel acak)",
+                "jumlah baris data penuh",
+                "Theta NB (data penuh)", "Pearson dispersi NB (data penuh)",
+                "AIC NB (data penuh)", "logLik NB (data penuh)"),
+    Nilai  = c(round(disp_pois, 3), round(disp_nb, 3), round(th0, 4),
+               round(theta_lo, 4), round(theta_hi, 4),
+               round(lrt_chisq, 3), lrt_df, lrt_p,
+               round(AIC(pois), 2), round(AIC(nb), 2),
+               round(as.numeric(logLik(nb)), 3),
+               nrow(d_nb), nrow(dat),
+               round(nb_full$theta, 4), round(disp_nb_full, 3),
+               round(AIC(nb_full), 2),
+               round(as.numeric(logLik(nb_full)), 3)),
+    stringsAsFactors = FALSE),
+    "output/tables/tab04c_uji_overdispersi_nb.csv", row.names = FALSE)
+
+  tab_irr <- wald_ci(nb_full)
+  tab_irr <- tab_irr[tab_irr$term != "(Intercept)", ]
+  tab_irr$signif_0_05 <- ifelse(tab_irr$p.value < 0.05, "ya", "tidak")
+  tab_irr$CI_95_teks <- sprintf("%.3f - %.3f", tab_irr$conf.low, tab_irr$conf.high)
+  write.csv(tab_irr, "output/tables/tab04b_irr_nb_data_penuh.csv", row.names = FALSE)
+  print(tab_irr[, c("term", "estimate", "CI_95_teks", "p.value", "signif_0_05")],
+        digits = 4)
+  if (!all(tab_irr$conf.low <= tab_irr$estimate &
+           tab_irr$estimate <= tab_irr$conf.high)) {
+    stop("PERINGATAN: CI tidak membungkus IRR pada tab04b.")
+  }
+
+  # --- Goodness-of-fit: observasi vs harapan (desil prediksi) ----------------
+  cat("\n--- Observasi vs harapan (desil prediksi, data penuh) ---\n")
+  d_fit <- dat
+  d_fit$.mu <- fitted(nb_full)
+  d_fit$.y  <- d_fit[[RESP_CNT]]
+  d_fit$.dec <- cut(d_fit$.mu, quantile(d_fit$.mu, seq(0, 1, 0.1), na.rm = TRUE),
+                    include.lowest = TRUE, labels = FALSE)
+  gof <- d_fit %>% group_by(.dec) %>%
+    summarise(n = n(), obs = sum(.y), exp = sum(.mu),
+              mean_obs = mean(.y), mean_exp = mean(.mu), .groups = "drop")
+  gof$selisih <- gof$obs - gof$exp
+  gof$rasio   <- round(gof$obs / gof$exp, 4)
+  gof$persen_obs <- round(100 * gof$obs / sum(gof$obs), 2)
+  print(as.data.frame(gof), digits = 4)
+  write.csv(as.data.frame(gof), "output/tables/tab09_gof_nb.csv", row.names = FALSE)
+
+  # --- Struktur nol ----------------------------------------------------------
+  cat("\n--- Struktur nol ---\n")
+  obs_zero <- mean(d_fit$.y == 0)
+  # P(Y=0) implisit NB dengan theta: (theta / (theta + mu))^theta
+  p0_nb <- (nb_full$theta / (nb_full$theta + d_fit$.mu))^nb_full$theta
+  pred_zero_nb <- mean(p0_nb)
+  cat("Proporsi nol observasi      :", round(100 * obs_zero, 2), "%\n")
+  cat("Proporsi nol prediksi (NB)  :", round(100 * pred_zero_nb, 2), "%\n")
+  cat("Selisih                     :",
+      round(100 * (pred_zero_nb - obs_zero), 2), "pp\n\n")
+  rentang_nol <- sapply(pred_ada, function(v) {
+    t0 <- tapply(d_fit$.y == 0, d_fit[[v]], mean) * 100
+    sprintf("%s: %.2f%%-%.2f%%", v, min(t0), max(t0))
+  })
+  cat("Proporsi nol observasi menurut prediktor:\n  ",
+      paste(rentang_nol, collapse = "\n  "), "\n\n")
+  write.csv(data.frame(
+    Besaran = c("Proporsi nol observasi (%)", "Proporsi nol prediksi NB (%)",
+                "Selisih (pp)", "Rentang proporsi nol observasi per prediktor"),
+    Nilai  = c(round(100 * obs_zero, 2), round(100 * pred_zero_nb, 2),
+               round(100 * (pred_zero_nb - obs_zero), 2),
+               paste(rentang_nol, collapse = "; ")),
+    stringsAsFactors = FALSE),
+    "output/tables/tab10_struktur_nol_nb.csv", row.names = FALSE)
+
+  # --- NB vs Zero-Inflated NB (data yang sama) -------------------------------
+  cat("\n--- Perbandingan NB vs Zero-Inflated NB ---\n")
+  # Vuong hanya sah bila kedua model difit pada DATA YANG SAMA, jadi NB
+  # di sini sudah difit pada d_nb yang sama dengan ZINB.
+  # bagian "|" = model bagian nol (struktur peluang mengalami nol)
+  rhs <- paste(pred_ada, collapse = " + ")
+  f_zero <- as.formula(paste(RESP_CNT, "~", rhs, "|", pred_ada[1]))
+  zinb <- try(zeroinfl(f_zero, dist = "negbin", data = d_nb), silent = TRUE)
+  if (!inherits(zinb, "try-error")) {
+    print(vuong(nb, zinb))
+    print(AIC(nb, zinb))
+    # Dua kolom terpisah: deviance/df dan dispersi Pearson adalah BEDA
+    # statistik dan sebelumnya tercampur dalam satu kolom "Deviance_df" --
+    # sehingga angka untuk NB (0,76) sebenarnya Pearson, bukan deviance/df.
+    # Deviance tidak terdefinisi untuk objek zeroinfl, jadi ZINB = NA di
+    # kolom deviance, sementara Pearson-nya tetap bisa dihitung.
+    write.csv(data.frame(
+      Model = c("Poisson", "Binomial Negatif", "Zero-Inflated NB"),
+      Deviance_df = c(round(deviance(pois) / df.residual(pois), 3),
+                      round(deviance(nb) / df.residual(nb), 3), NA),
+      Pearson_disp = c(round(disp_pois, 3),
+                       round(disp_nb, 3),
+                       round(sum(residuals(zinb, type = "pearson")^2) /
+                             df.residual(zinb), 3)),
+      Theta = c(NA, round(nb$theta, 4), round(zinb$theta, 4)),
+      AIC = c(round(AIC(pois), 2), round(AIC(nb), 2), round(AIC(zinb), 2)),
+      logLik = c(round(as.numeric(logLik(pois)), 2),
+                 round(as.numeric(logLik(nb)), 2),
+                 round(as.numeric(logLik(zinb)), 2)),
+      stringsAsFactors = FALSE),
+      "output/tables/tab04d_perbandingan_model_cacahan.csv", row.names = FALSE)
+  } else {
+    cat("zeroinfl gagal dijalankan (turunkan MAX_ROWS_MODEL):\n", zinb, "\n")
+  }
+
+  invisible(list(nb = nb, nb_full = nb_full, theta = th0,
+                 theta_ci = c(theta_lo, theta_hi)))
+}
+
+# ============ JALUR CEPAT: MODE = "nb" (hanya binomial negatif) =============
+if (MODE == "nb") {
+  RDS <- "data/clean/dat_clean.rds"
+  if (!file.exists(RDS)) {
+    stop("Mode 'nb' butuh ", RDS, ". Jalankan sekali dengan MODE = \"full\"\n",
+         "atau Source skrip ini di RStudio sampai bagian 2 selesai.", call. = FALSE)
+  }
+  dat <- readRDS(RDS)
+  cat("Mode cepat: memuat", RDS, "-", nrow(dat), "baris\n\n")
+
+  pred_nb <- PREDICTOR[PREDICTOR %in% names(dat)]
+  pred_nb <- pred_nb[sapply(pred_nb, function(v) !all(is.na(dat[[v]])))]
+  cat("Prediktor:", paste(pred_nb, collapse = " + "), "\n")
+
+  set.seed(20261206)
+  hasil_nb <- evaluasi_nb(dat, pred_nb, RESP_CNT)
+
+  cat("\n== RINGKASAN NB (mode cepat) ==\n")
+  cat("n data penuh            :", nrow(dat), "\n")
+  cat("Theta NB                :", round(hasil_nb$theta, 4), "\n")
+  cat("CI 95% theta (profile)  :", round(hasil_nb$theta_ci[1], 4), "-",
+      round(hasil_nb$theta_ci[2], 4), "\n")
+  cat("Selesai.\n")
+
+  # sessionInfo ditulis juga di mode cepat, supaya lampiran reproducibility
+  # selalu cocok dengan tabel yang baru saja dibuat.
+  tulis_session_info()
+
+  # Di RStudio, quit() akan MENUTUP sesi R. Jadi hanya dipanggil kalau skrip
+  # dijalankan non-interaktif (Rscript / R CMD BATCH). Kalau interaktif,
+  # skrip berhenti di sini dan sesi RStudio tetap hidup supaya hasilnya bisa
+  # langsung dilihat di console.
+  if (!interactive()) quit(save = "no", status = 0)
+}
+
 # ============================== 1. BACA DATA ================================
 
 XPT <- "data/raw/LLCP2023.XPT"
@@ -89,7 +373,7 @@ if (!file.exists(XPT)) {
 VAR_ASLI <- c(
   RESP_MN, RESP_CNT,
   "_AGEG5YR", "SEXVAR", "EDUCA", "_INCOMG1",
-  "_SMOKER3", "_BMI5CAT", "_TOLDHI2",
+  "_SMOKER3", "_BMI5CAT",
   "_LLCPWT", "_STSTR", "_PSU"
 )
 
@@ -148,7 +432,7 @@ dat <- raw %>%
       TRUE ~ NA_real_
     ),
 
-    # ---- AGEG5YR: 1-13 (kelompok 5 tahun), 23 = 80+, 77/99 -> NA
+    # ---- AGEG5YR: 1-13 (kelompok 5 tahun), 13 = 80+, 14 (tidak tahu) -> NA
     AGEG5YR = ifelse(AGEG5YR %in% 1:13, AGEG5YR, NA_real_),
     AGEG5YR = factor(AGEG5YR, levels = 1:13,
                      labels = c("18-24",
@@ -166,10 +450,13 @@ dat <- raw %>%
                    labels = c("Tidak sekolah", "SD ke bawah", "SMP", "SMA",
                               "Diploma/SMK", "Perguruan tinggi")),
 
-    # ---- SMOKER3: 1-4, kode 7/9 -> NA
+    # ---- SMOKER3: 1-4, kode 9 (tidak tahu/menolak) -> NA
+    # Codebook BRFSS 2023: 1 smokes every day, 2 smokes some days,
+    # 3 former smoker, 4 never smoked.
     SMOKER3 = ifelse(SMOKER3 %in% 1:4, SMOKER3, NA_real_),
     SMOKER3 = factor(SMOKER3, levels = 1:4,
-                     labels = c("Tidak pernah", "Dulu", "Sebagian", "Setiap hari")),
+                     labels = c("Setiap hari", "Sebagian hari",
+                                "Dulu smokes", "Tidak pernah smokes")),
 
     # ---- BMI5CAT: 1-4
     BMI5CAT = ifelse(BMI5CAT %in% 1:4, BMI5CAT, NA_real_),
@@ -245,15 +532,26 @@ print(ft_resp)
 write.csv(ft_resp, "output/tables/tab01_frekuensi_respons.csv", row.names = FALSE)
 
 # --- 3.2 Kontingensi respons x prediktor ----------------------------------
+# CATATAN: adorn_percentages() mengharapkan tabel dalam format PANJANG
+# (satu baris per kombinasi, dengan kolom Freq). Kalau diberi data.frame
+# lebar hasil as.data.frame.matrix(tabel), hasilnya rusak: kolom isinya
+# berubah jadi "1" dan label baris hilang. Karena itu proporsi baris dihitung
+# sendiri dengan prop.table(tabel, 1), lalu ditulis sebagai tabel lebar
+# dengan label respons sebagai kolom pertama.
 for (v in pred_ada) {
-  tb  <- table(dat[[RESP_MN]], dat[[v]])
-  dfw <- as.data.frame.matrix(tb)
-  ktab_pct <- adorn_percentages(dfw, "row")
-  cat("\n--- Kontingensi", RESP_MN, "x", v, "(proporsi baris) ---\n")
+  tb <- table(dat[[RESP_MN]], dat[[v]])
+  prop_baris <- prop.table(tb, 1)          # proporsi baris (total tiap baris = 1)
+
+  ktab_pct <- data.frame(Respons = rownames(tb), stringsAsFactors = FALSE)
+  for (cn in colnames(tb)) {
+    ktab_pct[[cn]] <- round(prop_baris[, cn] * 100, 2)
+  }
+
+  cat("\n--- Kontingensi", RESP_MN, "x", v, "(proporsi baris, %) ---\n")
   print(ktab_pct)
   write.csv(ktab_pct,
             file.path("output/tables", paste0("tab02_kontingensi_", v, ".csv")),
-            row.names = TRUE)
+            row.names = FALSE)
 }
 
 # --- 3.3 Chi-square + cek frekuensi harapan -------------------------------
@@ -289,6 +587,37 @@ if (RESP_CNT %in% names(dat)) {
   cat("Proporsi nol    :", round(100 * mean(v == 0), 2), "%\n")
   cat("Min / Maks      :", min(v), "/", max(v), "\n")
   print(summary(v))
+
+  # --- 3.4b Distribusi lengkap + deteksi "heaping" ---------------------------
+  # MENTHLTH ditanyakan sebagai "dalam 30 hari terakhir, berapa hari kesehatan
+  # mental Anda tidak baik?". Responden cenderung membulatkan jawaban ke
+  # kelipatan 5 (atau ke jumlah minggu), sehingga distribution tidak merata:
+  # ada puncak di 0, 5, 10, 15, 20, 25, 30 dan celah di antaranya. Heaping
+  # inilah SEBAGIAN penyebab overdispersi, jadi harus didokumentasikan --
+  # histogram saja tidak cukup untuk menjelaskan.
+  tb_cnt <- table(v)
+  prop_cnt <- 100 * as.numeric(tb_cnt) / sum(tb_cnt)
+  kelipatan5 <- as.integer(names(tb_cnt)) %% 5 == 0
+
+  tab_cnt <- data.frame(
+    Nilai   = as.integer(names(tb_cnt)),
+    Frekuensi = as.integer(tb_cnt),
+    Persen  = round(prop_cnt, 3),
+    Kelipatan_5 = kelipatan5,
+    stringsAsFactors = FALSE)
+
+  cat("\n--- Distribusi lengkap", RESP_CNT, "---\n")
+  print(tab_cnt, row.names = FALSE)
+
+  n_k5  <- sum(tb_cnt[kelipatan5])
+  n_non <- sum(tb_cnt[!kelipatan5])
+  cat("\nProporsi pada kelipatan 5      :",
+      round(100 * n_k5 / sum(tb_cnt), 2), "% (n =", n_k5, ")\n")
+  cat("Proporsi pada bukan kelipatan 5 :",
+      round(100 * n_non / sum(tb_cnt), 2), "% (n =", n_non, ")\n")
+
+  write.csv(tab_cnt, "output/tables/tab01b_distribusi_cacahan.csv",
+            row.names = FALSE)
 }
 
 # --- 3.5 Grafik ------------------------------------------------------------
@@ -330,56 +659,30 @@ m_vif <- glm(y_biner ~ ., data = dat[, c("y_biner", pred_ada)], family = binomia
 cat("--- VIF (model pembanding biner) ---\n")
 print(vif(m_vif))
 
-# --- 4.2 Poisson vs Binomial Negatif -------------------------------------
 if (RESP_CNT %in% names(dat)) {
-  d_nb <- dat
-  if (!is.null(MAX_ROWS_MODEL) && nrow(d_nb) > MAX_ROWS_MODEL) {
-    d_nb <- slice_sample(d_nb, n = MAX_ROWS_MODEL)
-    cat("\n[CATATAN] Model cacahan dijalankan pada sampel acak",
-        format(nrow(d_nb), big.mark = ","), "baris demi efisiensi.\n")
-  }
-
-  f_cnt <- reformulate(pred_ada, response = RESP_CNT)
-  cat("\n--- Poisson vs Binomial Negatif ---\n")
-  pois <- glm(f_cnt, family = poisson, data = d_nb)
-  nb   <- glm.nb(f_cnt, data = d_nb)
-
-  cat("Deviance/df Poisson:", round(deviance(pois) / df.residual(pois), 3),
-      "(>1 berarti overdispersi)\n")
-  mu <- fitted(pois)
-  pearson_disp <- sum((d_nb[[RESP_CNT]] - mu)^2 / mu) / df.residual(pois)
-  cat("Dispersi Pearson  :", round(pearson_disp, 3), "\n")
-
-  cat("\nLRT Poisson vs NB:\n")
-  print(lrtest(pois, nb))
-  cat("\nAIC:\n")
-  print(AIC(pois, nb))
-  cat("Theta (parameter overdispersi NB):", round(nb$theta, 4), "\n")
-
-  write.csv(tidy(nb, exponentiate = TRUE, conf.int = TRUE),
-            "output/tables/tab04_irr_binomial_negatif.csv", row.names = FALSE)
-
-  cat("\n--- Perbandingan NB vs Zero-Inflated NB ---\n")
-  # bagian "|" = model bagian nol (struktur peluang mengalami nol)
-  rhs <- paste(pred_ada, collapse = " + ")
-  f_zero <- as.formula(paste(RESP_CNT, "~", rhs, "|", pred_ada[1]))
-  zinb <- try(zeroinfl(f_zero, dist = "negbin", data = d_nb), silent = TRUE)
-  if (!inherits(zinb, "try-error")) {
-    print(vuong(nb, zinb))
-    print(AIC(nb, zinb))
-  } else {
-    cat("zeroinfl gagal dijalankan (turunkan MAX_ROWS_MODEL):\n", zinb, "\n")
-  }
+  hasil_nb <- evaluasi_nb(dat, pred_ada, RESP_CNT)
 }
 
 # ======================= 5. MODEL UTAMA (MULTINOMIAL) =======================
 
 cat("\n\n== 5. REGRESI LOGISTIK MULTINOMIAL ==\n\n")
 
+urutan_ordinal <- levels(dat[[RESP_MN]])   # urutan asli, mis. Sangat baik -> Sangat buruk
 dat[[RESP_MN]] <- relevel(factor(dat[[RESP_MN]]), ref = REF_LEVEL)
 cat("Kategori acuan:", REF_LEVEL, "\n\n")
 
 f_mn <- reformulate(pred_ada, response = RESP_MN)
+
+# --- Respons untuk model ordinal (polr) -----------------------------------
+# MASS::polr membaca levels(y) sebagai SKALA ORDINAL KUMULATIF: level pertama
+# dianggap paling rendah dan seterusnya. Relevel di atas memindahkan "Baik"
+# ke posisi pertama, sehingga skala polr jadi terbalik ("Baik" dianggap lebih
+# rendah dari "Sangat baik") dan koefisiennya tidak bermakna. Jadi polr
+# memakai respons dengan urutan ASLI (Sangat baik -> Sangat buruk),
+# sedangkan multinomial tetap memakai "Baik" sebagai kategori acuan.
+dat_ord <- dat
+dat_ord[[RESP_MN]] <- factor(dat_ord[[RESP_MN]], levels = urutan_ordinal,
+                             ordered = TRUE)
 
 m0 <- multinom(as.formula(paste(RESP_MN, "~ 1")), data = dat, trace = FALSE)
 m1 <- multinom(f_mn, data = dat, trace = FALSE, maxit = 300)
@@ -424,11 +727,73 @@ if (!all(tab_rrr$CI_lower <= tab_rrr$RRR & tab_rrr$RRR <= tab_rrr$CI_upper)) {
 
 # --- Model ordinal pembanding ---------------------------------------------
 cat("\n--- Model ordinal (polr) sebagai pembanding ---\n")
-pol <- try(MASS::polr(f_mn, data = dat, Hess = TRUE), silent = TRUE)
+pol <- try(MASS::polr(f_mn, data = dat_ord, Hess = TRUE), silent = TRUE)
 if (!inherits(pol, "try-error")) {
   print(summary(pol))
   cat("AIC polr      :", round(AIC(pol), 2), "\n")
   cat("AIC multinom :", round(AIC(m1), 2), "\n")
+
+  # --- Uji asumsi proportional odds -----------------------------------------
+  # Asumsi ordinal: odds antar kategori sebanding pada tiap prediktor, sehingga
+  # cukup SATU set koefisien. Kalau asumsi ini benar, model ordinal (polr)
+  # adalah model multinomial yang DIBATASI parameternya, sehingga keduanya
+  # bisa dibandingkan dengan uji likelihood-ratio.
+  #
+  # Catatan: logLik polr dan multinom memakai skala likelihood yang sama
+  # (keduanya likelihood multinomial atas respons yang sama), jadi selisihnya
+  # bisa langsung diuji. Df = selisih jumlah parameter bebas.
+  cat("\n--- Uji asumsi proportional odds (LRT: polr vs multinom) ---\n")
+  ll_pol  <- as.numeric(logLik(pol))
+  ll_mn   <- as.numeric(logLik(m1))
+  df_pol  <- attr(logLik(pol), "df")
+  df_mn   <- attr(logLik(m1), "df")
+  df_diff <- df_mn - df_pol
+  stat_po <- 2 * (ll_mn - ll_pol)
+  p_po    <- pchisq(stat_po, df = df_diff, lower.tail = FALSE)
+
+  cat("logLik polr     :", round(ll_pol, 3), " (df =", df_pol, ")\n")
+  cat("logLik multinom :", round(ll_mn, 3), " (df =", df_mn, ")\n")
+  cat("Statistik LRT   :", round(stat_po, 3), " dengan df =", df_diff, "\n")
+  cat("p-value         :", format.pval(p_po, digits = 4, eps = 1e-300), "\n")
+  # AIC ditulis dengan format() karena cat() bawaan memotong jadi 7 digit
+  # signifikan: 1033743,68 menjadi "1033744", sehingga angkanya tampak
+  # berbeda dari tabel AIC dan tidak bisa dicocokkan.
+  cat("AIC polr        :", format(AIC(pol), nsmall = 2, big.mark = "."), "\n")
+  cat("AIC multinom    :", format(AIC(m1), nsmall = 2, big.mark = "."), "\n")
+
+  tab_po <- data.frame(
+    Uji = "LRT proportional odds (polr vs multinom)",
+    Stat_LRT = round(stat_po, 3), df = df_diff,
+    p_value = p_po,
+    logLik_polr = round(ll_pol, 3),
+    logLik_multinom = round(ll_mn, 3),
+    AIC_polr = round(AIC(pol), 2),
+    AIC_multinom = round(AIC(m1), 2),
+    Kesimpulan = ifelse(p_po < 0.05,
+                        "Asumsi proportional odds DILANGGAR -> pakai multinomial",
+                        "Asumsi proportional odds tidak dilanggar -> ordinal boleh dipakai"),
+    stringsAsFactors = FALSE)
+  write.csv(tab_po, "output/tables/tab05b_uji_proportional_odds.csv",
+            row.names = FALSE)
+
+  if (p_po < 0.05) {
+    cat("\nHASIL: asumsi proportional odds DILANGGAR (p < 0,05).\n")
+    cat("-> Model ordinal (polr) TIDAK boleh dipakai; multinomial lebih tepat,\n")
+    # Klaim AIC hanya dicetak kalau memang benar (AIC multinom < AIC polr).
+    if (AIC(m1) < AIC(pol)) {
+      cat("   dan AIC-nya juga lebih kecil (",
+          format(AIC(m1), nsmall = 2, big.mark = "."), "<",
+          format(AIC(pol), nsmall = 2, big.mark = "."), ").\n")
+    } else {
+      cat("   sedangkan AIC multinomial (",
+          format(AIC(m1), nsmall = 2, big.mark = "."), ") TIDAK lebih kecil\n",
+          "   daripada AIC polr (",
+          format(AIC(pol), nsmall = 2, big.mark = "."),
+          "); dasar pilihan model tetap pelanggaran asumsi.\n")
+    }
+  } else {
+    cat("\nHASIL: asumsi proportional odds TIDAK dilangguark oleh data.\n")
+  }
 } else {
   cat("polr gagal dijalankan:", pol, "\n")
 }
@@ -450,6 +815,18 @@ write.csv(tab_conf, "output/tables/tab06_klasifikasi.csv", row.names = FALSE)
 cat("\n\n== 6. ANALISIS SENSITIVITAS (bobot survei) ==\n\n")
 
 if (all(c("LLCPWT", "STSTR", "PSU") %in% names(dat))) {
+  # Catatan desain BRFSS 2023 (dari codebook CDC, hal. Record Identification):
+  #   _PSU  = "Primary Sampling Unit (Equal to Annual Sequence Number)", nilainya
+  #           unik untuk sebuah state dalam setahun.
+  #   _STSTR = "Sample Design Stratification Variable" (gabungan state+geo+densitas).
+  # Konsekuensinya: di dalam satu stratum setiap nilai PSU hanya dipakai oleh
+  # SATU responden, sehingga 101 dari 2.146 stratum BRFSS ini hanya punya 1 PSU.
+  # Tanpa penanganan khusus, survey::svyciprop/svytable berhenti dengan
+  # "Stratum (xxxx) has only one PSU at stage 1".
+  # Opsi "certainty" = PSU tunggal itu dianggap pasti (tidak menambah variance),
+  # dan ini yang sudah diuji berjalan sampai selesai pada LLCP2023.XPT asli.
+  options(survey.lonely.psu = "certainty")
+
   des <- svydesign(ids = ~PSU, strata = ~STSTR, weights = ~LLCPWT,
                    data = dat, nest = TRUE)
 
@@ -462,8 +839,21 @@ if (all(c("LLCPWT", "STSTR", "PSU") %in% names(dat))) {
                        CI_bawah = numeric(0), CI_atas = numeric(0),
                        stringsAsFactors = FALSE)
   for (l in levels(dat[[RESP_MN]])) {
-    ci <- svyciprop(as.formula(paste0("~ I(`", RESP_MN, "` == \"", l, "\")")),
-                     design = des, method = "xlogit")
+    f_l <- as.formula(paste0("~ I(`", RESP_MN, "` == \"", l, "\")"))
+    # xlogit butuh. Coba xlogit -> logit -> normal, sesuai ketersediaan data.
+    ci <- NULL
+    for (mth in c("xlogit", "logit", "normal")) {
+      ci <- tryCatch(svyciprop(f_l, design = des, method = mth),
+                     error = function(e) NULL)
+      if (!is.null(ci)) break
+    }
+    if (is.null(ci)) {
+      cat(sprintf("  %-14s CI tidak bisa dihitung (metode xlogit/logit/normal gagal)\n", l))
+      ci_tab <- rbind(ci_tab, data.frame(
+        Kategori = l, Persen = NA_real_, CI_bawah = NA_real_, CI_atas = NA_real_,
+        stringsAsFactors = FALSE))
+      next
+    }
     batas <- attr(ci, "ci")
     cat(sprintf("  %-14s %.2f%%  (95%% CI %.2f%% - %.2f%%)\n",
                 l, as.numeric(ci) * 100, batas[1] * 100, batas[2] * 100))
@@ -526,9 +916,7 @@ if (all(c("LLCPWT", "STSTR", "PSU") %in% names(dat))) {
 cat("\n\n== 7. BERKAS KELUARAN ==\n")
 print(list.files("output", recursive = TRUE))
 
-sink("output/sessionInfo.txt")
-print(sessionInfo())
-sink()
+tulis_session_info()
 
 cat("\n== RINGKASAN UNTUK LAPORAN (Bab IV) ==\n")
 cat("Jumlah baris analisis :", nrow(dat), "\n")
@@ -545,7 +933,9 @@ cat("Tulis laporan dengan kalimat sendiri; jangan menempel keluaran ini mentah.\
 # 1. Ganti RESP_MN / RESP_CNT / PREDICTOR sesuai tema (dataset.md bagian 6).
 # 2. Cocokkan SEMUA kode & label dengan codebook CDC 2023. Nama variabel dan
 #    kode kategori bisa berbeda antar tahun (mis. EDUCA, _INCOMG1).
-# 3. Kategori respons yang sangat jarang digabung di bagian 2; tulis alasannya.
+# 3. Respons dipakai apa adanya (tanpa penggabungan kategori): frekuensi tiap
+#    kategori sudah besar, jadi tidak ada yang perlu digabung demi kestabilan.
+#    Kalau kelompok memilih menggabung, ubah di bagian 2 dan tulis alasannya.
 # 4. polr (ordinal) mengasumsikan odds proporsional. Bandingkan dengan
 #    multinomial, lalu jelaskan alasan memilih salah satunya.
 # 5. Multinomial mengasumsikan independensi; desain survei bisa melanggarnya.
